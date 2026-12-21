@@ -17,6 +17,7 @@ export default function ContactForm() {
     setState("busy");
     const { error } = await supabase().rpc("shop_send_message", { p: f });
     if (error) { setErr(error.message); setState("idle"); return; }
+    try { fetch("/api/notify", { method: "POST", keepalive: true }).catch(() => {}); } catch {}
     setState("sent");
   }
 

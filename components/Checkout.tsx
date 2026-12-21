@@ -101,6 +101,8 @@ export default function Checkout({ s }: { s: Settings }) {
       } });
       if (error) throw new Error(error.message);
       try { localStorage.setItem(FORM_KEY, JSON.stringify({ ...f, reference_no: "", notes: "" })); } catch {}
+      // 3) ask the server to email the shop owner (never blocks the customer)
+      try { fetch("/api/notify", { method: "POST", keepalive: true }).catch(() => {}); } catch {}
       cart.clear();
       router.push(`/order-received?no=${data.order_no}&total=${data.total}&pay=${encodeURIComponent(pay)}`);
     } catch (err: any) {

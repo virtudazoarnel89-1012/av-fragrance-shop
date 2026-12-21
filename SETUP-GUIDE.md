@@ -44,3 +44,13 @@ Open: https://supabase.com/dashboard/project/cvukdejemuishwnntroe/sql/new
 
 ## Not included yet (later stages)
 Customer reviews, best sellers, newsletter, discount codes, Maya or Cash on Delivery, customer accounts and order tracking, email notifications, and sales reports.
+
+## Email alerts (stage 18)
+1. Run `supabase/stage18_shop_alerts.sql` in the Supabase SQL Editor.
+2. Sign up free at https://resend.com, using the email that should receive the alerts. Go to API Keys → Create API Key and copy it (starts with `re_`).
+3. In AV-AR → Shop settings → Email alerts: put that same email in "Send to" and save. Click Copy next to the alert key.
+4. In Vercel → av-fragrance-shop → Settings → Environment Variables, add:
+   - `RESEND_API_KEY` = the `re_...` key
+   - `SHOP_NOTIFY_SECRET` = the alert key you copied
+   Then go to Deployments → ⋯ on the latest → Redeploy.
+5. A daily check at 9:00 AM sends any alert that was missed.
