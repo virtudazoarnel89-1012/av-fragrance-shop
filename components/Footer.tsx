@@ -1,0 +1,32 @@
+import Link from "next/link";
+import { Logo } from "@/components/Header";
+import type { Settings } from "@/lib/shop";
+
+export default function Footer({ s }: { s: Settings }) {
+  const socials = [["Facebook", s.facebook_url], ["TikTok", s.tiktok_url], ["Instagram", s.instagram_url]].filter(([, u]) => u) as [string, string][];
+  return (
+    <footer style={{ borderTop: "1px solid var(--line)" }}>
+      <div className="wrap py-12 flex flex-wrap gap-10 text-sm sub">
+        <div className="flex-[2_1_260px]">
+          <Logo small />
+          <p className="mt-2">{s.tagline}</p>
+          {s.fda_cpn && <p className="mt-2">FDA notification no.: {s.fda_cpn}</p>}
+        </div>
+        <div className="flex-[1_1_200px]">
+          <div className="font-semibold mb-2" style={{ color: "var(--tx)" }}>Contact</div>
+          {s.contact_email && <div><a href={`mailto:${s.contact_email}`}>{s.contact_email}</a></div>}
+          {s.contact_mobile && <div><a href={`tel:${s.contact_mobile.replace(/\s/g, "")}`}>{s.contact_mobile}</a></div>}
+          {s.location && <div>{s.location}</div>}
+          <div><Link href="/about#contact">Send us a message</Link></div>
+        </div>
+        <div className="flex-[1_1_200px]">
+          <div className="font-semibold mb-2" style={{ color: "var(--tx)" }}>{socials.length ? "Follow us" : "We accept"}</div>
+          {socials.map(([n, u]) => <div key={n}><a href={u} target="_blank" rel="noopener noreferrer">{n}</a></div>)}
+          {socials.length > 0 && <div className="font-semibold mt-4 mb-2" style={{ color: "var(--tx)" }}>We accept</div>}
+          <div>GCash · Bank transfer</div>
+        </div>
+      </div>
+      <div className="wrap pb-8 text-xs sub">© {new Date().getFullYear()} AV Fragrance. All rights reserved.</div>
+    </footer>
+  );
+}

@@ -1,0 +1,79 @@
+import Link from "next/link";
+import ProductGrid from "@/components/ProductGrid";
+import { SITE_URL, getProducts, getSettings, photoUrl } from "@/lib/shop";
+
+export default async function Home() {
+  const [products, s] = await Promise.all([getProducts(), getSettings()]);
+  const hero = products.find((p) => !p.is_demo && p.photos[0]) ?? products.find((p) => p.photos[0]);
+  const jsonLd = { "@context": "https://schema.org", "@type": "Store", name: "AV Fragrance", slogan: s.tagline, url: SITE_URL, currenciesAccepted: "PHP",
+    ...(s.contact_email ? { email: s.contact_email } : {}), ...(s.contact_mobile ? { telephone: s.contact_mobile } : {}),
+    sameAs: [s.facebook_url, s.tiktok_url, s.instagram_url].filter(Boolean) };
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      {/* Hero */}
+      <section className="wrap pt-6 pb-16 flex flex-wrap items-center gap-12">
+        <div className="flex-[1_1_440px] min-w-0 rise">
+          <div className="eyebrow">Men&apos;s fragrances · Philippines</div>
+          <h1 className="serif mt-3 font-semibold leading-[0.95]" style={{ fontSize: "clamp(52px, 8vw, 88px)" }}>{s.tagline}</h1>
+          <p className="mt-6 text-lg leading-relaxed sub max-w-[520px]">Affordable luxury for the modern Filipino man. Choose your scent, pay by GCash or bank transfer, and we deliver to your door.</p>
+          <div className="flex flex-wrap gap-3 mt-8">
+            <Link href="#shop" className="btn !min-h-[54px] !px-8">Shop Now</Link>
+            <Link href="/about" className="btn-ghost !min-h-[54px]">Our story</Link>
+          </div>
+        </div>
+        <div className="flex-[1_1_400px] min-w-0 rounded-3xl overflow-hidden slot relative" style={{ aspectRatio: "5 / 4" }}>
+          {hero ? <img src={photoUrl(hero.photos[0].path)} alt={hero.name} className="w-full h-full object-cover" />
+            : <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center p-6">
+                <span className="serif gold font-bold" style={{ fontSize: 96, lineHeight: 1 }}>AV</span>
+                <span className="text-sm font-semibold tracking-[.42em]">FRAGRANCE</span>
+              </div>}
+        </div>
+      </section>
+
+      {/* Shop */}
+      <section id="shop" className="wrap pb-16 scroll-mt-6">
+        <h2 className="serif text-5xl font-semibold">Featured fragrances</h2>
+        <p className="sub mt-1.5 mb-5">Filter by scent or by occasion.</p>
+        {!s.accepting_orders && <div className="box mb-6 text-sm" style={{ borderColor: "var(--gold)" }}>We&apos;re not taking orders yet — opening soon. You can browse our fragrances in the meantime.</div>}
+        <ProductGrid products={products} acceptingOrders={s.accepting_orders} />
+      </section>
+
+      {/* Brand */}
+      <section style={{ background: "var(--sf2)", borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)" }}>
+        <div className="wrap py-16 flex flex-wrap gap-12 items-center">
+          <div className="flex-[1_1_400px]"><div className="eyebrow">About AV Fragrance</div>
+            <h2 className="serif mt-2.5 text-[46px] leading-[1.05] font-semibold">Confidence is more than appearance.</h2></div>
+          <div className="flex-[1_1_440px] text-base leading-[1.75] sub">
+            <p>AV FRAGRANCE was created for men who believe that confidence is more than appearance. It is about presence, personality, and the impression you leave behind.</p>
+            <Link href="/about" className="inline-block mt-3.5 font-semibold gold">Read our story →</Link>
+          </div>
+        </div>
+      </section>
+
+      {/* How to order */}
+      <section className="wrap pt-16 pb-6">
+        <h2 className="serif text-[46px] font-semibold mb-6">How to order</h2>
+        <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>
+          {[["Add to cart", "Choose your fragrance, size and quantity."],
+            ["Check out as a guest", "Your name, mobile number, email and delivery address. No account needed."],
+            ["Pay and upload your receipt", "Send by GCash or bank transfer. We check your payment, then confirm and ship."]].map(([t, d], i) => (
+            <div key={t} className="rounded-2xl p-6" style={{ border: "1px solid var(--line)" }}>
+              <div className="serif text-[40px] font-bold gold leading-none">{i + 1}</div>
+              <div className="text-lg font-semibold mt-2">{t}</div><p className="mt-2 text-sm leading-relaxed sub">{d}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Reviews: only genuine reviews from buyers will be shown here (coming in a later step) */}
+      <section className="wrap pt-12 pb-16">
+        <h2 className="serif text-[46px] font-semibold mb-4">Customer reviews</h2>
+        <div className="rounded-2xl p-8 text-center sub" style={{ border: "1px dashed var(--line)" }}>
+          <div className="text-[17px] font-semibold" style={{ color: "var(--tx)" }}>No reviews yet</div>
+          <p className="mt-1.5 text-sm">Reviews from verified buyers will appear here.</p>
+        </div>
+      </section>
+    </>
+  );
+}

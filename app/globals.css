@@ -1,0 +1,58 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* AV Fragrance — Matte Black #101010, Champagne Gold #C5A46D, White, Charcoal #292929, Light Gray #F4F4F4.
+   Dark is the default; html.light switches every colour below. Text colours pass WCAG AA in both. */
+:root {
+  --bg: #101010; --sf: #1B1B1B; --sf2: #151515; --line: #292929; --tx: #FFFFFF; --sub: #BDBDBD;
+  --gold: #C5A46D; --goldtx: #C5A46D; --ink: #101010; --slot: #232323; --soft: #2A2418;
+  --fld: #101010; --fbd: #3A3A3A; --ok: #8FD19E; --warn: #F0B46A; --bad: #FF9B9B;
+  color-scheme: dark;
+}
+html.light {
+  --bg: #FFFFFF; --sf: #F4F4F4; --sf2: #F4F4F4; --line: #E2E2E2; --tx: #101010; --sub: #4A4A4A;
+  --goldtx: #7D6233; --slot: #E9E9E9; --soft: #F6EFE3; --fld: #FFFFFF; --fbd: #CFCFCF;
+  --ok: #17703A; --warn: #8A5300; --bad: #B42318;
+  color-scheme: light;
+}
+html, body { background: var(--bg); color: var(--tx); }
+body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+.serif { font-family: 'Cormorant Garamond', Georgia, serif; }
+.sub { color: var(--sub); }
+.gold { color: var(--goldtx); }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--goldtx); }
+.wrap { max-width: 1240px; margin: 0 auto; padding-left: 20px; padding-right: 20px; }
+@media (min-width: 768px) { .wrap { padding-left: 32px; padding-right: 32px; } }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 26px; border-radius: 999px;
+  background: var(--gold); color: #101010; font-weight: 700; border: 0; cursor: pointer; text-decoration: none; transition: filter .15s, transform .15s; }
+.btn:hover { filter: brightness(1.06); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .55; cursor: not-allowed; filter: none; }
+.btn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 24px; border-radius: 999px;
+  border: 1px solid var(--line); background: transparent; color: var(--tx); font-weight: 600; cursor: pointer; text-decoration: none; }
+.btn-ghost:hover { border-color: var(--gold); }
+.icon-btn { width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--tx);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; position: relative; }
+.icon-btn:hover { border-color: var(--gold); }
+.card { background: var(--sf); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.box { background: var(--sf); border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
+.chip { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--tx); font-size: 14px; cursor: pointer; white-space: nowrap; }
+.chip[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #101010; font-weight: 600; }
+.lbl { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.fld { width: 100%; height: 48px; border-radius: 12px; border: 1px solid var(--fbd); background: var(--fld); color: var(--tx); padding: 0 14px; font-size: 16px; }
+.fld::placeholder { color: var(--sub); opacity: .85; }
+textarea.fld { height: auto; padding: 12px 14px; resize: vertical; }
+.fld:focus, .btn:focus-visible, .btn-ghost:focus-visible, .icon-btn:focus-visible, .chip:focus-visible, a:focus-visible, button:focus-visible {
+  outline: 2px solid var(--gold); outline-offset: 2px; }
+.slot { background: var(--slot); }
+.demo { position: absolute; top: 12px; left: 12px; font-size: 11px; font-weight: 700; letter-spacing: .08em; border-radius: 999px; padding: 4px 10px;
+  background: var(--bg); color: var(--tx); border: 1px solid var(--line); }
+.err { color: var(--bad); font-size: 14px; }
+
+/* subtle entrance */
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.rise { animation: rise .5s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .rise { animation: none; } .btn, .btn:active { transition: none; transform: none; } }

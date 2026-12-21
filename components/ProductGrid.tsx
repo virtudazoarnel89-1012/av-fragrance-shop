@@ -1,0 +1,73 @@
+"use client";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { useCart } from "@/components/Cart";
+import { OCCASIONS, SCENT_CATEGORIES, fromPrice, inStock, peso, photoUrl, productUrl, type Product } from "@/lib/shop";
+import { Check } from "lucide-react";
+
+export function ProductCard({ p, acceptingOrders }: { p: Product; acceptingOrders: boolean }) {
+  const { add } = useCart();
+  const [added, setAdded] = useState(false);
+  const photo = p.photos[0] ? photoUrl(p.photos[0].path) : null;
+  const one = p.variants.length === 1 ? p.variants[0] : null;
+  const sizes = p.variants.map((v) => v.label).join(" · ");
+  const available = inStock(p);
+  const lowest = fromPrice(p);
+  function quickAdd() {
+    if (!one) return;
+    add({ variantId: one.id, sku: p.sku, name: p.name, label: one.label, price: one.price, photo: p.photos[0]?.path ?? null }, 1);
+    setAdded(true); setTimeout(() => setAdded(false), 1600);
+  }
+  return (
+    <article className="card flex flex-col rise">
+      <Link href={productUrl(p)} className="relative block slot" style={{ aspectRatio: "4 / 5" }} aria-label={p.name}>
+        {photo ? <img src={photo} alt={p.name} loading="lazy" className="w-full h-full object-cover" />
+          : <span className="absolute inset-0 flex items-center justify-center text-sm sub">Photo coming soon</span>}
+        {p.is_demo && <span className="demo">DEMO</span>}
+      </Link>
+      <div className="p-[18px] flex flex-col gap-1.5 flex-1">
+        {p.scent_family && <div className="text-xs font-semibold gold uppercase tracking-[.08em]">{p.scent_family}</div>}
+        <Link href={productUrl(p)} className="serif text-[28px] font-bold no-underline leading-tight">{p.name}</Link>
+        {p.description && <p className="text-[13px] sub line-clamp-2 m-0">{p.description}</p>}
+        <div className="flex justify-between items-baseline mt-1.5">
+          <span className="text-lg font-bold">{one ? peso(one.price) : `from ${peso(lowest)}`}</span>
+          <span className="text-[13px] sub">{sizes}</span>
+        </div>
+        <div className="text-xs" style={{ color: p.is_demo ? "var(--sub)" : available ? "var(--ok)" : "var(--bad)" }}>
+          {p.is_demo ? "Demo product — not for sale" : available ? "In stock" : "Sold out"}
+        </div>
+        <div className="mt-auto pt-2">
+          {p.is_demo || !available || !acceptingOrders
+            ? <Link href={productUrl(p)} className="btn-ghost w-full !min-h-[44px]">View details</Link>
+            : one
+              ? <button onClick={quickAdd} disabled={one.qty < 1} className="btn w-full !min-h-[44px]">{added ? <><Check size={16} /> Added</> : "Add to Cart"}</button>
+              : <Link href={productUrl(p)} className="btn w-full !min-h-[44px]">Choose size</Link>}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export default function ProductGrid({ products, acceptingOrders }: { products: Product[]; acceptingOrders: boolean }) {
+  const [f, setF] = useState("All");
+  const filters = useMemo(() => {
+    const fams = new Set(products.map((p) => p.scent_family).filter(Boolean) as string[]);
+    const extra = [...fams].filter((x) => !SCENT_CATEGORIES.includes(x)).sort();
+    const occ = OCCASIONS.filter((o) => products.some((p) => p.best_for.includes(o)));
+    return ["All", ...SCENT_CATEGORIES, ...extra, ...occ];
+  }, [products]);
+  const shown = products.filter((p) => f === "All" || p.scent_family === f || p.best_for.includes(f));
+  return (
+    <>
+      <div role="group" aria-label="Filter fragrances" className="flex flex-wrap gap-2 mb-6">
+        {filters.map((x) => <button key={x} className="chip" aria-pressed={f === x} onClick={() => setF(x)}>{x}</button>)}
+      </div>
+      {shown.length === 0
+        ? <div className="box text-center sub">{products.length ? "No fragrances in this category yet." : "Our fragrances are coming soon."}</div>
+        : <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))" }}>
+            {shown.map((p) => <ProductCard key={p.id} p={p} acceptingOrders={acceptingOrders} />)}
+          </div>}
+      {products.some((p) => p.is_demo) && <p className="mt-4 text-[13px] sub">Products marked DEMO are proposed fragrances shown for preview only. They cannot be ordered yet.</p>}
+    </>
+  );
+}
