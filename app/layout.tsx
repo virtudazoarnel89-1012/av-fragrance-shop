@@ -10,10 +10,10 @@ export const revalidate = 60; // product and settings changes in AV-AR show with
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: "AV Fragrance — Men's Perfume in the Philippines | Define Your Presence", template: "%s | AV Fragrance" },
-  description: "AV Fragrance: affordable luxury men's fragrances in the Philippines. Shop online, pay by GCash or bank transfer, delivered to your door.",
-  keywords: ["men's perfume Philippines", "affordable men's fragrance", "men's fragrance online shop", "affordable luxury perfume", "AV Fragrance"],
-  openGraph: { type: "website", siteName: "AV Fragrance", locale: "en_PH", title: "AV Fragrance — Define Your Presence", description: "Affordable luxury men's fragrances in the Philippines." },
+  title: { default: "AV Fragrance — Perfume for Him and Her in the Philippines | Define Your Presence", template: "%s | AV Fragrance" },
+  description: "AV Fragrance by Rolan & Shon: affordable luxury fragrances for him and for her in the Philippines. Shop online, pay by GCash or bank transfer, delivered to your door.",
+  keywords: ["men's perfume Philippines", "women's perfume Philippines", "affordable perfume Philippines", "affordable luxury perfume", "AV Fragrance"],
+  openGraph: { type: "website", siteName: "AV Fragrance", locale: "en_PH", title: "AV Fragrance — Define Your Presence", description: "Affordable luxury fragrances for him and for her in the Philippines." },
   twitter: { card: "summary_large_image" },
   alternates: { canonical: "/" },
 };

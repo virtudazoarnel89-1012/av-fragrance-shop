@@ -1,27 +1,39 @@
 import Link from "next/link";
 import ProductGrid from "@/components/ProductGrid";
-import { SITE_URL, getProducts, getSettings, photoUrl } from "@/lib/shop";
+import { SITE_URL, getProducts, getSettings, labelImage, photoUrl, shopMarkets } from "@/lib/shop";
 
 export default async function Home() {
   const [products, s] = await Promise.all([getProducts(), getSettings()]);
   const hero = products.find((p) => !p.is_demo && p.photos[0]) ?? products.find((p) => p.photos[0]);
+  // until bottle photos are uploaded, the hero shows the scents' label artwork
+  const labels = hero ? [] : products.map((p) => ({ name: p.name, src: labelImage(p) })).filter((x) => x.src).slice(0, 4) as { name: string; src: string }[];
+  const tiktok = shopMarkets(s).find((m) => m.label === "TikTok Shop");
   const jsonLd = { "@context": "https://schema.org", "@type": "Store", name: "AV Fragrance", slogan: s.tagline, url: SITE_URL, currenciesAccepted: "PHP",
     ...(s.contact_email ? { email: s.contact_email } : {}), ...(s.contact_mobile ? { telephone: s.contact_mobile } : {}),
-    sameAs: [s.facebook_url, s.tiktok_url, s.instagram_url].filter(Boolean) };
+    sameAs: [s.facebook_url, s.tiktok_url, s.instagram_url, s.tiktok_shop_url].filter(Boolean) };
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       {/* Hero */}
       <section className="wrap pt-6 pb-16 flex flex-wrap items-center gap-12">
         <div className="flex-[1_1_440px] min-w-0 rise">
-          <div className="eyebrow">Men&apos;s fragrances · Philippines</div>
+          <div className="eyebrow">Fragrances for him and for her · Philippines</div>
           <h1 className="serif mt-3 font-semibold leading-[0.95]" style={{ fontSize: "clamp(52px, 8vw, 88px)" }}>{s.tagline}</h1>
-          <p className="mt-6 text-lg leading-relaxed sub max-w-[520px]">Affordable luxury for the modern Filipino man. Choose your scent, pay by GCash or bank transfer, and we deliver to your door.</p>
+          <p className="mt-6 text-lg leading-relaxed sub max-w-[520px]">Affordable luxury, for him and for her. Choose your scent, pay by GCash or bank transfer, and we deliver to your door.</p>
           <div className="flex flex-wrap gap-3 mt-8">
             <Link href="#shop" className="btn !min-h-[54px] !px-8">Shop Now</Link>
             <Link href="/about" className="btn-ghost !min-h-[54px]">Our story</Link>
+            {tiktok && <a href={tiktok.url} target="_blank" rel="noopener noreferrer nofollow" className="btn-ghost !min-h-[54px]">Also on TikTok Shop</a>}
           </div>
         </div>
+        {labels.length > 0 ? (
+          <div className="flex-[1_1_400px] min-w-0 grid gap-3" style={{ gridTemplateColumns: `repeat(${labels.length}, minmax(0, 1fr))` }}>
+            {labels.map((l, i) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={l.name} src={l.src} alt={`${l.name} label`} className="w-full rounded-xl object-cover" style={{ aspectRatio: "3 / 4", marginTop: i % 2 === 0 ? 36 : 0 }} />
+            ))}
+          </div>
+        ) : (
         <div className="flex-[1_1_400px] min-w-0 rounded-3xl overflow-hidden slot relative" style={{ aspectRatio: "5 / 4" }}>
           {hero ? <img src={photoUrl(hero.photos[0].path)} alt={hero.name} className="w-full h-full object-cover" />
             : <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center p-6">
@@ -29,12 +41,13 @@ export default async function Home() {
                 <span className="text-sm font-semibold tracking-[.42em]">FRAGRANCE</span>
               </div>}
         </div>
+        )}
       </section>
 
       {/* Shop */}
       <section id="shop" className="wrap pb-16 scroll-mt-6">
         <h2 className="serif text-5xl font-semibold">Featured fragrances</h2>
-        <p className="sub mt-1.5 mb-5">Filter by scent or by occasion.</p>
+        <p className="sub mt-1.5 mb-5">Filter by who it&apos;s for, by scent or by occasion.</p>
         {!s.accepting_orders && <div className="box mb-6 text-sm" style={{ borderColor: "var(--gold)" }}>We&apos;re not taking orders yet — opening soon. You can browse our fragrances in the meantime.</div>}
         <ProductGrid products={products} acceptingOrders={s.accepting_orders} />
       </section>

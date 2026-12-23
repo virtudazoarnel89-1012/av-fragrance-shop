@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Logo } from "@/components/Header";
-import type { Settings } from "@/lib/shop";
+import { shopMarkets, type Settings } from "@/lib/shop";
 
 export default function Footer({ s }: { s: Settings }) {
   const socials = [["Facebook", s.facebook_url], ["TikTok", s.tiktok_url], ["Instagram", s.instagram_url]].filter(([, u]) => u) as [string, string][];
+  const markets = shopMarkets(s);
   return (
     <footer style={{ borderTop: "1px solid var(--line)" }}>
       <div className="wrap py-12 flex flex-wrap gap-10 text-sm sub">
@@ -20,9 +21,13 @@ export default function Footer({ s }: { s: Settings }) {
           <div><Link href="/about#contact">Send us a message</Link></div>
         </div>
         <div className="flex-[1_1_200px]">
-          <div className="font-semibold mb-2" style={{ color: "var(--tx)" }}>{socials.length ? "Follow us" : "We accept"}</div>
+          {(socials.length > 0 || !markets.length) && <div className="font-semibold mb-2" style={{ color: "var(--tx)" }}>{socials.length ? "Follow us" : "We accept"}</div>}
           {socials.map(([n, u]) => <div key={n}><a href={u} target="_blank" rel="noopener noreferrer">{n}</a></div>)}
-          {socials.length > 0 && <div className="font-semibold mt-4 mb-2" style={{ color: "var(--tx)" }}>We accept</div>}
+          {markets.length > 0 && <>
+            <div className="font-semibold mb-2 mt-4 first:mt-0" style={{ color: "var(--tx)" }}>Also on</div>
+            {markets.map((m) => <div key={m.label}><a href={m.url} target="_blank" rel="noopener noreferrer nofollow" className="gold font-semibold">{m.label}</a></div>)}
+          </>}
+          {(socials.length > 0 || markets.length > 0) && <div className="font-semibold mt-4 mb-2" style={{ color: "var(--tx)" }}>We accept</div>}
           <div>GCash · Bank transfer</div>
         </div>
       </div>

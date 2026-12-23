@@ -2,20 +2,22 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useCart } from "@/components/Cart";
-import { OCCASIONS, SCENT_CATEGORIES, fromPrice, inStock, peso, photoUrl, productUrl, type Product } from "@/lib/shop";
+import { AUDIENCES, OCCASIONS, SCENT_CATEGORIES, forAudience, fromPrice, inStock, labelImage, peso, productImages, productMarkets, productUrl, type Product } from "@/lib/shop";
+import MarketButtons from "@/components/MarketButtons";
 import { Check } from "lucide-react";
 
 export function ProductCard({ p, acceptingOrders }: { p: Product; acceptingOrders: boolean }) {
   const { add } = useCart();
   const [added, setAdded] = useState(false);
-  const photo = p.photos[0] ? photoUrl(p.photos[0].path) : null;
+  const photo = productImages(p)[0] ?? null;
+  const markets = productMarkets(p);
   const one = p.variants.length === 1 ? p.variants[0] : null;
   const sizes = p.variants.map((v) => v.label).join(" · ");
   const available = inStock(p);
   const lowest = fromPrice(p);
   function quickAdd() {
     if (!one) return;
-    add({ variantId: one.id, sku: p.sku, name: p.name, label: one.label, price: one.price, photo: p.photos[0]?.path ?? null }, 1);
+    add({ variantId: one.id, sku: p.sku, name: p.name, label: one.label, price: one.price, photo: p.photos[0]?.path ?? labelImage(p) }, 1);
     setAdded(true); setTimeout(() => setAdded(false), 1600);
   }
   return (
@@ -42,6 +44,7 @@ export function ProductCard({ p, acceptingOrders }: { p: Product; acceptingOrder
             : one
               ? <button onClick={quickAdd} disabled={one.qty < 1} className="btn w-full !min-h-[44px]">{added ? <><Check size={16} /> Added</> : "Add to Cart"}</button>
               : <Link href={productUrl(p)} className="btn w-full !min-h-[44px]">Choose size</Link>}
+          {!p.is_demo && markets.length > 0 && <div className="mt-2"><MarketButtons markets={markets} name={p.name} compact /></div>}
         </div>
       </div>
     </article>
@@ -54,9 +57,10 @@ export default function ProductGrid({ products, acceptingOrders }: { products: P
     const fams = new Set(products.map((p) => p.scent_family).filter(Boolean) as string[]);
     const extra = [...fams].filter((x) => !SCENT_CATEGORIES.includes(x)).sort();
     const occ = OCCASIONS.filter((o) => products.some((p) => p.best_for.includes(o)));
-    return ["All", ...SCENT_CATEGORIES, ...extra, ...occ];
+    const who = AUDIENCES.filter((a) => products.some((p) => forAudience(p, a)));
+    return ["All", ...who, ...SCENT_CATEGORIES, ...extra, ...occ];
   }, [products]);
-  const shown = products.filter((p) => f === "All" || p.scent_family === f || p.best_for.includes(f));
+  const shown = products.filter((p) => f === "All" || (AUDIENCES.includes(f) ? forAudience(p, f) : p.scent_family === f || p.best_for.includes(f)));
   return (
     <>
       <div role="group" aria-label="Filter fragrances" className="flex flex-wrap gap-2 mb-6">

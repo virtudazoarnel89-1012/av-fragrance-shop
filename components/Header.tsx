@@ -5,13 +5,10 @@ import { usePathname } from "next/navigation";
 import { useCart } from "@/components/Cart";
 import { Moon, Sun, ShoppingBag, Menu, X } from "lucide-react";
 
+// The "AV Fragrance by Rolan & Shon" wordmark (gold, transparent background) from /public/logo-gold.png
 export function Logo({ small }: { small?: boolean }) {
-  return (
-    <span className="inline-flex items-baseline gap-2.5">
-      <span className="serif font-bold gold" style={{ fontSize: small ? 30 : 38, letterSpacing: ".04em", lineHeight: 1 }}>AV</span>
-      <span style={{ fontSize: small ? 11 : 13, fontWeight: 600, letterSpacing: ".42em" }}>FRAGRANCE</span>
-    </span>
-  );
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src="/logo-gold.png" alt="AV Fragrance by Rolan & Shon" width={720} height={148} className="block w-auto" style={{ height: small ? 34 : 44 }} />;
 }
 
 export function ThemeToggle() {

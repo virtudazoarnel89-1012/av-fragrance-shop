@@ -4,18 +4,21 @@ import { notFound } from "next/navigation";
 import AddToCart from "@/components/AddToCart";
 import Gallery from "@/components/Gallery";
 import { ProductCard } from "@/components/ProductGrid";
-import { CONCENTRATION_NAMES, SITE_URL, fromPrice, getProduct, getProducts, getSettings, inStock, notesLine, peso, photoUrl, productUrl } from "@/lib/shop";
+import MarketButtons from "@/components/MarketButtons";
+import { CONCENTRATION_NAMES, SITE_URL, fromPrice, getProduct, getProducts, getSettings, inStock, notesLine, peso, productImages, productMarkets, productUrl } from "@/lib/shop";
 
 type Props = { params: { sku: string } };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await getProduct(decodeURIComponent(params.sku));
   if (!p) return { title: "Fragrance not found" };
-  const desc = p.description?.slice(0, 155) || `${p.name}${p.scent_family ? ` — ${p.scent_family}` : ""} men's fragrance from AV Fragrance. From ${peso(fromPrice(p))}. Shop online in the Philippines.`;
+  const kind = p.audience === "For her" ? "women's fragrance" : p.audience === "For him" ? "men's fragrance" : "fragrance";
+  const desc = p.description?.slice(0, 155) || `${p.name}${p.scent_family ? ` — ${p.scent_family}` : ""} ${kind} from AV Fragrance. From ${peso(fromPrice(p))}. Shop online in the Philippines.`;
+  const img = productImages(p)[0];
   return {
-    title: `${p.name}${p.scent_family ? ` · ${p.scent_family}` : ""} men's fragrance`, description: desc,
+    title: `${p.name}${p.scent_family ? ` · ${p.scent_family}` : ""} ${kind}`, description: desc,
     alternates: { canonical: productUrl(p) },
-    openGraph: { title: `${p.name} — AV Fragrance`, description: desc, images: p.photos[0] ? [{ url: photoUrl(p.photos[0].path) }] : undefined },
+    openGraph: { title: `${p.name} — AV Fragrance`, description: desc, images: img ? [{ url: img }] : undefined },
     robots: p.is_demo ? { index: false } : undefined,
   };
 }
@@ -30,10 +33,12 @@ export default async function ProductPage({ params }: Props) {
     ["Suggested occasions", p.best_for.length ? p.best_for.join(", ") : null], ["Longevity", p.longevity],
   ];
   const shownDetails = details.filter(([, v]) => v);
+  const images = productImages(p).map((u) => (u.startsWith("/") ? `${SITE_URL}${u}` : u));
+  const markets = p.is_demo ? [] : productMarkets(p);
   // Product schema for Google (real products only; demo products are hidden from search)
   const jsonLd = !p.is_demo && {
     "@context": "https://schema.org", "@type": "Product", name: p.name, sku: p.sku, brand: { "@type": "Brand", name: "AV Fragrance" },
-    ...(p.description ? { description: p.description } : {}), ...(p.photos.length ? { image: p.photos.map((x) => photoUrl(x.path)) } : {}),
+    ...(p.description ? { description: p.description } : {}), ...(images.length ? { image: images } : {}),
     offers: p.variants.map((v) => ({ "@type": "Offer", name: `${p.name} ${v.label}`, price: v.price.toFixed(2), priceCurrency: "PHP", url: `${SITE_URL}${productUrl(p)}`,
       availability: v.qty > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock" })),
   };
@@ -43,13 +48,20 @@ export default async function ProductPage({ params }: Props) {
       {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />}
       <nav aria-label="Breadcrumb" className="text-[13px] sub mb-5"><Link href="/">Shop</Link>{p.scent_family && <> / {p.scent_family}</>} / <span style={{ color: "var(--tx)" }}>{p.name}</span></nav>
       <div className="flex flex-wrap gap-12 items-start">
-        <div className="flex-[1_1_460px] min-w-0"><Gallery name={p.name} paths={p.photos.map((x) => x.path)} demo={p.is_demo} /></div>
+        <div className="flex-[1_1_460px] min-w-0"><Gallery name={p.name} images={productImages(p)} demo={p.is_demo} /></div>
         <div className="flex-[1_1_420px] min-w-0 flex flex-col gap-5">
           <div>
-            {p.scent_family && <div className="eyebrow">{p.scent_family}</div>}
+            {(p.audience || p.scent_family) && <div className="eyebrow">{[p.audience, p.scent_family].filter(Boolean).join(" · ")}</div>}
             <h1 className="serif font-bold leading-none mt-1.5" style={{ fontSize: "clamp(44px, 6vw, 64px)" }}>{p.name}</h1>
           </div>
           <AddToCart p={p} acceptingOrders={s.accepting_orders} />
+          {markets.length > 0 && (
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-center gap-3 text-[13px] sub"><span className="flex-1 h-px" style={{ background: "var(--line)" }} />or buy it on<span className="flex-1 h-px" style={{ background: "var(--line)" }} /></div>
+              <MarketButtons markets={markets} name={p.name} />
+              <p className="text-[13px] sub m-0">Opens our {markets.map((m) => m.label).join(" / ")} listing in a new tab.</p>
+            </div>
+          )}
           {shownDetails.length > 0 && (
             <dl className="rounded-2xl p-5 grid gap-y-3 gap-x-4 text-[15px] m-0" style={{ border: "1px solid var(--line)", gridTemplateColumns: "minmax(120px, auto) 1fr" }}>
               {shownDetails.map(([k, v]) => <div key={k} className="contents"><dt className="text-xs font-semibold tracking-[.1em] uppercase sub self-center">{k}</dt><dd className="m-0">{v}</dd></div>)}

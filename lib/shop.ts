@@ -15,26 +15,34 @@ export type Product = {
   notes_top: string | null; notes_middle: string | null; notes_base: string | null; best_for: string[];
   longevity: string | null; description: string | null; is_demo: boolean; created_at: string;
   variants: Variant[]; photos: Photo[];
+  // AV-AR stage22: who it's for, and the same product on marketplaces (blank = no button)
+  audience: string | null; tiktok_shop_url: string | null; shopee_url: string | null; lazada_url: string | null;
 };
 export type Settings = {
   shop_name: string; tagline: string; shipping_fee: number; free_shipping_min: number | null; delivery_note: string | null;
   gcash_number: string | null; gcash_name: string | null; bank_name: string | null; bank_account_name: string | null; bank_account_no: string | null;
   contact_email: string | null; contact_mobile: string | null; location: string | null;
   facebook_url: string | null; tiktok_url: string | null; instagram_url: string | null; fda_cpn: string | null; accepting_orders: boolean;
+  tiktok_shop_url: string | null; shopee_shop_url: string | null; lazada_shop_url: string | null; show_marketplace_links: boolean;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
   shop_name: "AV Fragrance", tagline: "Define Your Presence.", shipping_fee: 0, free_shipping_min: null, delivery_note: null,
   gcash_number: null, gcash_name: null, bank_name: null, bank_account_name: null, bank_account_no: null,
   contact_email: null, contact_mobile: null, location: null, facebook_url: null, tiktok_url: null, instagram_url: null, fda_cpn: null, accepting_orders: false,
+  tiktok_shop_url: null, shopee_shop_url: null, lazada_shop_url: null, show_marketplace_links: true,
 };
 
 // The public may read these columns only (never your cost)
-const SELECT = "id, sku, name, concentration, scent_family, notes_top, notes_middle, notes_base, best_for, longevity, description, is_demo, created_at, " +
-  "shop_product_variants(id, label, price, qty, sort), shop_product_photos(path, sort)";
+const BASE = "id, sku, name, concentration, scent_family, notes_top, notes_middle, notes_base, best_for, longevity, description, is_demo, created_at, ";
+const REL = "shop_product_variants(id, label, price, qty, sort), shop_product_photos(path, sort)";
+const SELECT = BASE + "audience, tiktok_shop_url, shopee_url, lazada_url, " + REL;
+const SELECT_OLD = BASE + REL; // before AV-AR stage22 is run
+const missingColumn = (e: { message: string } | null) => !!e && /audience|tiktok_shop_url|shopee_url|lazada_url|column/i.test(e.message);
 
 function shape(r: any): Product {
   return {
+    audience: null, tiktok_shop_url: null, shopee_url: null, lazada_url: null,
     ...r, best_for: r.best_for ?? [],
     variants: [...(r.shop_product_variants ?? [])].map((v: any) => ({ ...v, price: Number(v.price) })).sort((a, b) => a.sort - b.sort),
     photos: [...(r.shop_product_photos ?? [])].sort((a: Photo, b: Photo) => a.sort - b.sort),
@@ -43,14 +51,18 @@ function shape(r: any): Product {
 
 export async function getProducts(): Promise<Product[]> {
   if (!SUPABASE_URL) return [];
-  const { data, error } = await supabase().from("shop_products").select(SELECT).eq("status", "Active").order("is_demo").order("created_at");
+  const q = (sel: string) => supabase().from("shop_products").select(sel).eq("status", "Active").order("is_demo").order("created_at");
+  let { data, error } = await q(SELECT);
+  if (missingColumn(error)) ({ data, error } = await q(SELECT_OLD));
   if (error) { console.error("getProducts", error.message); return []; }
   return (data ?? []).map(shape).filter((p) => p.variants.length > 0);
 }
 
 export async function getProduct(sku: string): Promise<Product | null> {
   if (!SUPABASE_URL) return null;
-  const { data } = await supabase().from("shop_products").select(SELECT).eq("status", "Active").eq("sku", sku.toUpperCase()).maybeSingle();
+  const q = (sel: string) => supabase().from("shop_products").select(sel).eq("status", "Active").eq("sku", sku.toUpperCase()).maybeSingle();
+  let { data, error } = await q(SELECT);
+  if (missingColumn(error)) ({ data } = await q(SELECT_OLD));
   return data ? shape(data) : null;
 }
 
@@ -61,6 +73,7 @@ export async function getSettings(): Promise<Settings> {
 }
 
 export function photoUrl(path: string) {
+  if (/^\/labels\/[a-z-]+\.jpg$/.test(path)) return path; // label artwork kept in this site's /public folder
   return `${SUPABASE_URL}/storage/v1/object/public/shop-photos/${path.split("/").map(encodeURIComponent).join("/")}`;
 }
 export const peso = (n: number) => "₱" + Number(n).toLocaleString("en-PH", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
@@ -72,4 +85,20 @@ export const notesLine = (p: Product) => [p.notes_top, p.notes_middle, p.notes_b
 // Shop filters: scent categories, then occasions
 export const SCENT_CATEGORIES = ["Fresh & Aquatic", "Woody & Masculine", "Citrus & Aromatic", "Amber & Spicy"];
 export const OCCASIONS = ["Everyday", "Special Occasion"];
+export const AUDIENCES = ["For him", "For her"];
+export const forAudience = (p: Product, a: string) => p.audience === a || p.audience === "Unisex";
+
+// Label artwork shown until real bottle photos are uploaded in AV-AR (files in /public/labels)
+const LABELS: Record<string, string> = { haribon: "/labels/haribon.jpg", theos: "/labels/theos.jpg", "velvet paw": "/labels/velvet-paw.jpg", "stardust bloom": "/labels/stardust-bloom.jpg" };
+export const labelImage = (p: Pick<Product, "name">) => LABELS[p.name.trim().toLowerCase()] ?? null;
+/** All pictures of a product (full URLs): its uploaded photos, else its label artwork */
+export const productImages = (p: Product) => (p.photos.length ? p.photos.map((x) => photoUrl(x.path)) : [labelImage(p)].filter(Boolean) as string[]);
+
+// "Buy on …" buttons: only marketplaces whose link is filled
+export const MARKETS = [{ key: "tiktok_shop_url", label: "TikTok Shop" }, { key: "shopee_url", label: "Shopee" }, { key: "lazada_url", label: "Lazada" }] as const;
+const safeUrl = (u: string | null | undefined) => (u && /^https:\/\/[^\s<>"]+$/.test(u) ? u : null);
+export const productMarkets = (p: Product) => MARKETS.map((m) => ({ label: m.label, url: safeUrl(p[m.key]) })).filter((m) => m.url) as { label: string; url: string }[];
+export const shopMarkets = (s: Settings) => (s.show_marketplace_links === false ? [] :
+  [["TikTok Shop", s.tiktok_shop_url], ["Shopee", s.shopee_shop_url], ["Lazada", s.lazada_shop_url]].map(([label, u]) => ({ label: label as string, url: safeUrl(u) })).filter((m) => m.url)) as { label: string; url: string }[];
+
 export const CONCENTRATION_NAMES: Record<string, string> = { EDT: "Eau de Toilette", EDP: "Eau de Parfum", Parfum: "Parfum", "Body mist": "Body mist" };
