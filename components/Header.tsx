@@ -5,10 +5,20 @@ import { usePathname } from "next/navigation";
 import { useCart } from "@/components/Cart";
 import { Moon, Sun, ShoppingBag, Menu, X } from "lucide-react";
 
-// The "AV Fragrance by Rolan & Shon" wordmark (gold, transparent background) from /public/logo-gold.png
+// The "AV Fragrance by Rolan & Shon" wordmark, as real text so it stays sharp and readable.
+// Colour --goldtx: champagne gold on the dark theme, a deeper gold on the light theme (passes contrast on white).
 export function Logo({ small }: { small?: boolean }) {
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src="/logo-gold.png" alt="AV Fragrance by Rolan & Shon" width={720} height={148} className="block w-auto" style={{ height: small ? 34 : 44 }} />;
+  const s = small ? { av: 36, line: 32, word: 16, by: 13, gap: 10 } : { av: 46, line: 40, word: 20, by: 15, gap: 13 };
+  return (
+    <span className="inline-flex items-center serif" style={{ gap: s.gap, color: "var(--goldtx)" }} aria-label="AV Fragrance by Rolan & Shon" role="img">
+      <span aria-hidden="true" style={{ fontWeight: 700, fontSize: s.av, lineHeight: 1, letterSpacing: ".02em" }}>AV</span>
+      <span aria-hidden="true" style={{ width: 2, height: s.line, background: "var(--goldtx)" }} />
+      <span aria-hidden="true" className="flex flex-col" style={{ gap: 4 }}>
+        <span style={{ fontWeight: 700, fontSize: s.word, lineHeight: 1, letterSpacing: ".3em" }}>FRAGRANCE</span>
+        <span style={{ fontWeight: 600, fontStyle: "italic", fontSize: s.by, lineHeight: 1 }}>by Rolan &amp; Shon</span>
+      </span>
+    </span>
+  );
 }
 
 export function ThemeToggle() {
