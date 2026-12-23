@@ -25,7 +25,7 @@ export default async function Policies() {
     ? "Shipping is free on every order."
     : `Shipping is ${peso(s.shipping_fee)}${s.free_shipping_min ? `, and free on orders of ${peso(s.free_shipping_min)} or more` : ""}.`;
   const hold = Number(s.preorder_hold_days) > 0 ? Number(s.preorder_hold_days) : 7;
-  const refundTo = methods.length === 1 ? (methods[0] === "GCash" ? "your GCash" : "your bank account") : "your GCash or bank account";
+  const refundTo = methods.length === 2 ? "your GCash or bank account" : methods[0] === "Bank transfer" ? "your bank account" : "your GCash";
   const nav = [["payment", "Payment"], ["shipping", "Shipping"], ["preorders", "Pre-orders"], ["cancellations", "Cancellations"], ["returns", "Returns and refunds"], ["contact", "Questions"]];
   return (
     <div className="wrap max-w-[820px] pt-10 pb-16">
