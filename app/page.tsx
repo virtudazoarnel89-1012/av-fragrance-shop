@@ -1,6 +1,7 @@
 import Link from "next/link";
 import ProductGrid from "@/components/ProductGrid";
-import { SITE_URL, getProducts, getSettings, labelImage, photoUrl, shopMarkets } from "@/lib/shop";
+import FlipBottle from "@/components/Bottle";
+import { SITE_URL, getProducts, getSettings, labelImage, photoUrl, productUrl, scentStory, shopMarkets } from "@/lib/shop";
 
 export default async function Home() {
   const [products, s] = await Promise.all([getProducts(), getSettings()]);
@@ -8,6 +9,8 @@ export default async function Home() {
   // until bottle photos are uploaded, the hero shows the scents' label artwork
   const labels = hero ? [] : products.map((p) => ({ name: p.name, src: labelImage(p) })).filter((x) => x.src).slice(0, 4) as { name: string; src: string }[];
   const tiktok = shopMarkets(s).find((m) => m.label === "TikTok Shop");
+  // your scents as drawn bottles that turn around (shown instead of a single picture)
+  const bottles = products.filter((p) => !p.is_demo).map((p) => ({ p, story: scentStory(p) })).filter((x) => x.story).slice(0, 4) as { p: (typeof products)[number]; story: NonNullable<ReturnType<typeof scentStory>> }[];
   const jsonLd = { "@context": "https://schema.org", "@type": "Store", name: "AV Fragrance", slogan: s.tagline, url: SITE_URL, currenciesAccepted: "PHP",
     ...(s.contact_email ? { email: s.contact_email } : {}), ...(s.contact_mobile ? { telephone: s.contact_mobile } : {}),
     sameAs: [s.facebook_url, s.tiktok_url, s.instagram_url, s.tiktok_shop_url].filter(Boolean) };
@@ -26,7 +29,17 @@ export default async function Home() {
             {tiktok && <a href={tiktok.url} target="_blank" rel="noopener noreferrer nofollow" className="btn-ghost !min-h-[54px]">Also on TikTok Shop</a>}
           </div>
         </div>
-        {labels.length > 0 ? (
+        {bottles.length > 0 ? (
+          <div className="flex-[1_1_520px] min-w-0 grid gap-x-4 gap-y-6 justify-items-center grid-cols-2 lg:grid-cols-4">
+            {bottles.map(({ p, story }, i) => (
+              <div key={p.id} className="flex flex-col items-center gap-2" style={{ marginTop: i % 2 === 0 ? 0 : 28 }}>
+                <FlipBottle name={p.name} story={story} width={150} />
+                <Link href={productUrl(p)} className="serif text-xl font-semibold no-underline">{p.name}</Link>
+              </div>
+            ))}
+            <p className="col-span-full text-xs sub text-center m-0">Point at a bottle, or tap it, to read the meaning of its name.</p>
+          </div>
+        ) : labels.length > 0 ? (
           <div className="flex-[1_1_400px] min-w-0 grid gap-3" style={{ gridTemplateColumns: `repeat(${labels.length}, minmax(0, 1fr))` }}>
             {labels.map((l, i) => (
               // eslint-disable-next-line @next/next/no-img-element

@@ -2,13 +2,15 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useCart } from "@/components/Cart";
-import { AUDIENCES, OCCASIONS, SCENT_CATEGORIES, forAudience, fromPrice, inStock, labelImage, peso, productImages, productMarkets, productUrl, type Product } from "@/lib/shop";
+import { AUDIENCES, OCCASIONS, SCENT_CATEGORIES, forAudience, fromPrice, inStock, labelImage, peso, productImages, scentStory, productMarkets, productUrl, type Product } from "@/lib/shop";
 import MarketButtons from "@/components/MarketButtons";
+import { BottleFront } from "@/components/Bottle";
 import { Check } from "lucide-react";
 
 export function ProductCard({ p, acceptingOrders }: { p: Product; acceptingOrders: boolean }) {
   const { add } = useCart();
   const [added, setAdded] = useState(false);
+  const story = p.photos.length ? null : scentStory(p); // drawn bottle until a real photo is uploaded
   const photo = productImages(p)[0] ?? null;
   const markets = productMarkets(p);
   const one = p.variants.length === 1 ? p.variants[0] : null;
@@ -23,7 +25,8 @@ export function ProductCard({ p, acceptingOrders }: { p: Product; acceptingOrder
   return (
     <article className="card flex flex-col rise">
       <Link href={productUrl(p)} className="relative block slot" style={{ aspectRatio: "4 / 5" }} aria-label={p.name}>
-        {photo ? <img src={photo} alt={p.name} loading="lazy" className="w-full h-full object-cover" />
+        {story ? <span className="absolute inset-0 flex items-center justify-center p-5"><BottleFront name={p.name} story={story} /></span>
+          : photo ? <img src={photo} alt={p.name} loading="lazy" className="w-full h-full object-cover" />
           : <span className="absolute inset-0 flex items-center justify-center text-sm sub">Photo coming soon</span>}
         {p.is_demo && <span className="demo">DEMO</span>}
       </Link>

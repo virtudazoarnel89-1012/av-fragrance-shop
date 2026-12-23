@@ -91,6 +91,19 @@ export const forAudience = (p: Product, a: string) => p.audience === a || p.audi
 // Label artwork shown until real bottle photos are uploaded in AV-AR (files in /public/labels)
 const LABELS: Record<string, string> = { haribon: "/labels/haribon.jpg", theos: "/labels/theos.jpg", "velvet paw": "/labels/velvet-paw.jpg", "stardust bloom": "/labels/stardust-bloom.jpg" };
 export const labelImage = (p: Pick<Product, "name">) => LABELS[p.name.trim().toLowerCase()] ?? null;
+
+// The drawn bottle for each scent: glass tint, and the meaning of its name for the back of the bottle
+export type ScentStory = { label: string; tint: string; quote: string; meaning: string };
+const STORIES: Record<string, Omit<ScentStory, "label">> = {
+  haribon: { tint: "linear-gradient(160deg,#2a2a2a,#0c0c0c)", quote: "Rise like the king of the sky: calm, proud and impossible to ignore.", meaning: "Haribon: the Philippine eagle, king of birds" },
+  theos: { tint: "linear-gradient(160deg,#22304a,#0b1222)", quote: "Quiet strength needs no introduction. Walk in like it was written for you.", meaning: "Theos: Greek for the divine" },
+  "velvet paw": { tint: "linear-gradient(160deg,#6a2338,#30101b)", quote: "Soft as velvet, sure as every step. Gentle, and never forgotten.", meaning: "Velvet Paw: grace with quiet confidence" },
+  "stardust bloom": { tint: "linear-gradient(160deg,#3a2d5c,#17112a)", quote: "Made of starlight, blooming wherever you go.", meaning: "Stardust Bloom: light that grows" },
+};
+export function scentStory(p: Pick<Product, "name">): ScentStory | null {
+  const k = p.name.trim().toLowerCase(), s = STORIES[k], label = LABELS[k];
+  return s && label ? { ...s, label } : null;
+}
 /** All pictures of a product (full URLs): its uploaded photos, else its label artwork */
 export const productImages = (p: Product) => (p.photos.length ? p.photos.map((x) => photoUrl(x.path)) : [labelImage(p)].filter(Boolean) as string[]);
 
