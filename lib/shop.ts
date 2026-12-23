@@ -25,6 +25,7 @@ export type Settings = {
   contact_email: string | null; contact_mobile: string | null; location: string | null;
   facebook_url: string | null; tiktok_url: string | null; instagram_url: string | null; fda_cpn: string | null; accepting_orders: boolean;
   tiktok_shop_url: string | null; shopee_shop_url: string | null; lazada_shop_url: string | null; show_marketplace_links: boolean;
+  preorder_hold_days?: number | null;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -86,8 +87,17 @@ export async function getProduct(sku: string): Promise<Product | null> {
 export async function getSettings(): Promise<Settings> {
   if (!SUPABASE_URL) return DEFAULT_SETTINGS;
   const { data } = await supabase().from("shop_settings").select("*").eq("id", 1).maybeSingle();
-  return { ...DEFAULT_SETTINGS, ...(data ?? {}), shipping_fee: Number(data?.shipping_fee ?? 0), free_shipping_min: data?.free_shipping_min === null || data?.free_shipping_min === undefined ? null : Number(data.free_shipping_min) };
+  const merged = { ...DEFAULT_SETTINGS, ...(data ?? {}) };
+  return { ...merged, facebook_url: fbUrl(merged.facebook_url), shipping_fee: Number(data?.shipping_fee ?? 0), free_shipping_min: data?.free_shipping_min === null || data?.free_shipping_min === undefined ? null : Number(data.free_shipping_min) };
 }
+
+// Facebook links pasted from web.facebook.com or m.facebook.com are shown as the standard www.facebook.com address
+const fbUrl = (u: string | null) => (u ? u.replace(/^https?:\/\/(web|m|mbasic)\.facebook\.com\//i, "https://www.facebook.com/") : null);
+
+/** Payment methods that are set up in AV-AR (Shop settings): GCash and/or bank transfer */
+export const payMethods = (s: Settings) => [s.gcash_number ? "GCash" : null, s.bank_account_no ? "Bank transfer" : null].filter(Boolean) as string[];
+/** e.g. "GCash" or "GCash or bank transfer" (falls back to GCash before any method is set up) */
+export const payText = (s: Settings) => { const m = payMethods(s); return m.length ? m.map((x, i) => (i ? x.toLowerCase() : x)).join(" or ") : "GCash"; };
 
 export function photoUrl(path: string) {
   if (/^\/labels\/[a-z-]+\.jpg$/.test(path)) return path; // label artwork kept in this site's /public folder

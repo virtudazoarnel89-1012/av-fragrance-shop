@@ -4,14 +4,14 @@ import { CartProvider } from "@/components/Cart";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import Analytics from "@/components/Analytics";
-import { SITE_URL, getSettings, peso } from "@/lib/shop";
+import { SITE_URL, getSettings, payText, peso } from "@/lib/shop";
 
 export const revalidate = 60; // product and settings changes in AV-AR show within a minute
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: "AV Fragrance — Perfume for Him and Her in the Philippines | Define Your Presence", template: "%s | AV Fragrance" },
-  description: "AV Fragrance by Rolan & Shon: affordable luxury fragrances for him and for her in the Philippines. Shop online, pay by GCash or bank transfer, delivered to your door.",
+  description: "AV Fragrance by Rolan & Shon: affordable luxury fragrances for him and for her in the Philippines. Shop online, pay by GCash, delivered to your door.",
   keywords: ["men's perfume Philippines", "women's perfume Philippines", "affordable perfume Philippines", "affordable luxury perfume", "AV Fragrance"],
   openGraph: { type: "website", siteName: "AV Fragrance", locale: "en_PH", title: "AV Fragrance — Define Your Presence", description: "Affordable luxury fragrances for him and for her in the Philippines." },
   twitter: { card: "summary_large_image" },
@@ -37,7 +37,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <CartProvider>
           <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:p-3">Skip to content</a>
-          <Header notice={`Pay by GCash or bank transfer · ${ship}`} />
+          <Header notice={`Pay by ${payText(s)} · ${ship}`} />
           <main id="main">{children}</main>
           <Footer s={s} />
         </CartProvider>

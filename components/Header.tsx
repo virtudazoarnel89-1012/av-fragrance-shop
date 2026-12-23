@@ -42,7 +42,7 @@ export default function Header({ notice }: { notice: string }) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
   useEffect(() => setOpen(false), [path]);
-  const nav = [{ href: "/#shop", label: "Shop" }, { href: "/about", label: "About" }, { href: "/about#contact", label: "Contact" }];
+  const nav = [{ href: "/#shop", label: "Shop" }, { href: "/about", label: "About" }, { href: "/policies", label: "Shipping & returns" }, { href: "/about#contact", label: "Contact" }];
   return (
     <>
       <div style={{ background: "var(--gold)", color: "#101010" }} className="text-center text-[13px] font-semibold px-4 py-2">{notice}</div>

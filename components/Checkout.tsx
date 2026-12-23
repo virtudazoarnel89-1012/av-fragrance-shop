@@ -221,7 +221,7 @@ export default function Checkout({ s }: { s: Settings }) {
             <div className="flex justify-between text-xl font-bold pt-3.5" style={{ borderTop: "1px solid var(--line)" }}><span>Total</span><span>{peso(total)}</span></div>
             {s.accepting_orders && <button onClick={placeOrder} disabled={busy} className="btn !min-h-[56px] text-base">{busy ? <><Loader2 size={18} className="animate-spin" /> Placing order…</> : "Place order"}</button>}
             {fail && <div className="err" role="alert">{fail}</div>}
-            <p className="text-[13px] leading-relaxed sub flex gap-2 m-0"><ShieldCheck size={16} className="shrink-0 mt-0.5" />Your order is saved as “Awaiting payment check”. It is confirmed only after we verify your payment.</p>
+            <p className="text-[13px] leading-relaxed sub flex gap-2 m-0"><ShieldCheck size={16} className="shrink-0 mt-0.5" /><span>Your order is saved as “Awaiting payment check”. It is confirmed only after we verify your payment. <Link href="/policies" className="gold font-semibold">Shipping, returns and payment</Link></span></p>
           </aside>
         </div>
       )}

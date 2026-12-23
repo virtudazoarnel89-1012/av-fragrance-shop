@@ -1,7 +1,7 @@
 import Link from "next/link";
 import ProductGrid from "@/components/ProductGrid";
 import FlipBottle from "@/components/Bottle";
-import { SITE_URL, getProducts, getSettings, labelImage, photoUrl, productUrl, scentStory, shopMarkets } from "@/lib/shop";
+import { SITE_URL, getProducts, getSettings, labelImage, payText, photoUrl, productUrl, scentStory, shopMarkets } from "@/lib/shop";
 
 export default async function Home() {
   const [products, s] = await Promise.all([getProducts(), getSettings()]);
@@ -22,7 +22,7 @@ export default async function Home() {
         <div className="flex-[1_1_440px] min-w-0 rise">
           <div className="eyebrow">Fragrances for him and for her · Philippines</div>
           <h1 className="serif mt-3 font-semibold leading-[0.95]" style={{ fontSize: "clamp(52px, 8vw, 88px)" }}>{s.tagline}</h1>
-          <p className="mt-6 text-lg leading-relaxed sub max-w-[520px]">Affordable luxury, for him and for her. Choose your scent, pay by GCash or bank transfer, and we deliver to your door.</p>
+          <p className="mt-6 text-lg leading-relaxed sub max-w-[520px]">Affordable luxury, for him and for her. Choose your scent, pay by {payText(s)}, and we deliver to your door.</p>
           <div className="flex flex-wrap gap-3 mt-8">
             <Link href="#shop" className="btn !min-h-[54px] !px-8">Shop Now</Link>
             <Link href="/about" className="btn-ghost !min-h-[54px]">Our story</Link>
@@ -83,13 +83,14 @@ export default async function Home() {
         <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>
           {[["Add to cart", "Choose your fragrance, size and quantity."],
             ["Check out as a guest", "Your name, mobile number, email and delivery address. No account needed."],
-            ["Pay and upload your receipt", "Send by GCash or bank transfer. We check your payment, then confirm and ship."]].map(([t, d], i) => (
+            ["Pay and upload your receipt", `Send by ${payText(s)}. We check your payment, then confirm and ship.`]].map(([t, d], i) => (
             <div key={t} className="rounded-2xl p-6" style={{ border: "1px solid var(--line)" }}>
               <div className="serif text-[40px] font-bold gold leading-none">{i + 1}</div>
               <div className="text-lg font-semibold mt-2">{t}</div><p className="mt-2 text-sm leading-relaxed sub">{d}</p>
             </div>
           ))}
         </div>
+        <p className="mt-5 text-sm sub">Shipping, cancellations and returns: <Link href="/policies" className="gold font-semibold">read our shop policies</Link>.</p>
       </section>
 
       {/* Reviews: only genuine reviews from buyers will be shown here (coming in a later step) */}
