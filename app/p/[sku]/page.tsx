@@ -6,6 +6,8 @@ import Gallery from "@/components/Gallery";
 import { ProductCard } from "@/components/ProductGrid";
 import MarketButtons from "@/components/MarketButtons";
 import FlipBottle from "@/components/Bottle";
+import { ReviewCard, Stars, SummaryLine } from "@/components/Reviews";
+import { getReviews, summarize } from "@/lib/reviews";
 import { CONCENTRATION_NAMES, SITE_URL, fromPrice, getProduct, getProducts, getSettings, inStock, preorderOpen, notesLine, peso, productImages, productMarkets, productUrl, scentStory } from "@/lib/shop";
 
 type Props = { params: { sku: string } };
@@ -25,8 +27,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ProductPage({ params }: Props) {
-  const [p, all, s] = await Promise.all([getProduct(decodeURIComponent(params.sku)), getProducts(), getSettings()]);
+  const [p, all, s, allReviews] = await Promise.all([getProduct(decodeURIComponent(params.sku)), getProducts(), getSettings(), getReviews()]);
   if (!p) notFound();
+  const reviews = allReviews.filter((r) => r.product_id === p.id);
+  const summary = summarize(reviews);
   const related = all.filter((x) => x.id !== p.id).sort((a, b) => Number(b.scent_family === p.scent_family) - Number(a.scent_family === p.scent_family)).slice(0, 3);
   const details: [string, string | null][] = [
     ["Fragrance family", p.scent_family], ["Type", p.concentration ? (CONCENTRATION_NAMES[p.concentration] ?? p.concentration) : null],
@@ -43,6 +47,12 @@ export default async function ProductPage({ params }: Props) {
     ...(p.description ? { description: p.description } : {}), ...(images.length ? { image: images } : {}),
     offers: p.variants.map((v) => ({ "@type": "Offer", name: `${p.name} ${v.label}`, price: v.price.toFixed(2), priceCurrency: "PHP", url: `${SITE_URL}${productUrl(p)}`,
       availability: v.qty > 0 ? "https://schema.org/InStock" : v.preorder && v.preorderLeft > 0 ? "https://schema.org/PreOrder" : "https://schema.org/OutOfStock" })),
+    // real reviews you approved in AV-AR (stage25), so Google can show the stars
+    ...(summary ? {
+      aggregateRating: { "@type": "AggregateRating", ratingValue: summary.average.toFixed(1), reviewCount: summary.count, bestRating: 5, worstRating: 1 },
+      review: reviews.slice(0, 10).map((r) => ({ "@type": "Review", author: { "@type": "Person", name: r.display_name }, datePublished: r.created_at.slice(0, 10),
+        reviewBody: r.comment, reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5, worstRating: 1 } })),
+    } : {}),
   };
 
   return (
@@ -57,6 +67,7 @@ export default async function ProductPage({ params }: Props) {
           <div>
             {(p.audience || p.scent_family) && <div className="eyebrow">{[p.audience, p.scent_family].filter(Boolean).join(" · ")}</div>}
             <h1 className="serif font-bold leading-none mt-1.5" style={{ fontSize: "clamp(44px, 6vw, 64px)" }}>{p.name}</h1>
+            {summary && <a href="#reviews" className="inline-flex items-center gap-2 mt-3 text-sm sub no-underline"><Stars n={summary.average} /> {summary.average.toFixed(1)} · {summary.count} {summary.count === 1 ? "review" : "reviews"}</a>}
           </div>
           <AddToCart p={p} acceptingOrders={s.accepting_orders} />
           {markets.length > 0 && (
@@ -79,12 +90,21 @@ export default async function ProductPage({ params }: Props) {
         </div>
       </div>
 
-      <section className="mt-14">
+      <section id="reviews" className="mt-14 scroll-mt-6">
         <h2 className="serif text-[40px] font-semibold mb-3.5">Reviews</h2>
-        <div className="rounded-2xl p-7 text-center sub" style={{ border: "1px dashed var(--line)" }}>
-          <div className="font-semibold" style={{ color: "var(--tx)" }}>No reviews yet for {p.name}</div>
-          <p className="mt-1.5 text-sm">Only customers who bought this fragrance will be able to leave a review.</p>
-        </div>
+        {summary ? (
+          <div className="flex flex-col gap-5">
+            <SummaryLine s={summary} />
+            <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))" }}>
+              {reviews.map((r) => <ReviewCard key={r.id} r={r} />)}
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-2xl p-7 text-center sub" style={{ border: "1px dashed var(--line)" }}>
+            <div className="font-semibold" style={{ color: "var(--tx)" }}>No reviews yet for {p.name}</div>
+            <p className="mt-1.5 text-sm">Only customers who bought this fragrance can leave a review.</p>
+          </div>
+        )}
       </section>
 
       {related.length > 0 && (

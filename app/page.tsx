@@ -1,10 +1,13 @@
 import Link from "next/link";
 import ProductGrid from "@/components/ProductGrid";
 import FlipBottle from "@/components/Bottle";
+import { ReviewCard, SummaryLine } from "@/components/Reviews";
+import { getReviews, summarize } from "@/lib/reviews";
 import { SITE_URL, getProducts, getSettings, labelImage, photoUrl, productUrl, scentStory, shopMarkets } from "@/lib/shop";
 
 export default async function Home() {
-  const [products, s] = await Promise.all([getProducts(), getSettings()]);
+  const [products, s, reviews] = await Promise.all([getProducts(), getSettings(), getReviews()]);
+  const summary = summarize(reviews);
   const hero = products.find((p) => !p.is_demo && p.photos[0]) ?? products.find((p) => p.photos[0]);
   // until bottle photos are uploaded, the hero shows the scents' label artwork
   const labels = hero ? [] : products.map((p) => ({ name: p.name, src: labelImage(p) })).filter((x) => x.src).slice(0, 4) as { name: string; src: string }[];
@@ -92,13 +95,22 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* Reviews: only genuine reviews from buyers will be shown here (coming in a later step) */}
+      {/* Reviews: only real reviews from buyers that you showed in AV-AR (stage25) */}
       <section className="wrap pt-12 pb-16">
         <h2 className="serif text-[46px] font-semibold mb-4">Customer reviews</h2>
-        <div className="rounded-2xl p-8 text-center sub" style={{ border: "1px dashed var(--line)" }}>
-          <div className="text-[17px] font-semibold" style={{ color: "var(--tx)" }}>No reviews yet</div>
-          <p className="mt-1.5 text-sm">Reviews from verified buyers will appear here.</p>
-        </div>
+        {summary ? (
+          <div className="flex flex-col gap-5">
+            <SummaryLine s={{ ...summary, lasting: null }} />
+            <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))" }}>
+              {reviews.slice(0, 3).map((r) => <ReviewCard key={r.id} r={r} showScent />)}
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-2xl p-8 text-center sub" style={{ border: "1px dashed var(--line)" }}>
+            <div className="text-[17px] font-semibold" style={{ color: "var(--tx)" }}>No reviews yet</div>
+            <p className="mt-1.5 text-sm">Reviews from verified buyers will appear here.</p>
+          </div>
+        )}
       </section>
     </>
   );
