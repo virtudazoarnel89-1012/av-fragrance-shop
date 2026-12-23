@@ -5,12 +5,13 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCart, MAX_QTY, type CartLine } from "@/components/Cart";
-import { peso, photoUrl, supabase, type Settings } from "@/lib/shop";
+import { CLAIM_KEY, peso, photoUrl, supabase, type Settings } from "@/lib/shop";
 import { Upload, X, Loader2, ShieldCheck } from "lucide-react";
 
 type Form = { full_name: string; mobile: string; email: string; address: string; city: string; province: string; postal_code: string; notes: string; reference_no: string };
 const EMPTY: Form = { full_name: "", mobile: "", email: "", address: "", city: "", province: "", postal_code: "", notes: "", reference_no: "" };
 const FORM_KEY = "avf-checkout-details";
+const claimToken = () => { try { const t = localStorage.getItem(CLAIM_KEY); return t && /^[0-9a-f-]{36}$/i.test(t) ? t : null; } catch { return null; } };
 
 function check(f: Form, pay: string, file: File | null) {
   const e: Partial<Record<keyof Form | "receipt" | "pay", string>> = {};
@@ -49,9 +50,20 @@ export default function Checkout({ s }: { s: Settings }) {
     if (!cart.ready || checked) return;
     if (!cart.lines.length) { setChecked(true); return; }
     (async () => {
-      const { data } = await supabase().from("shop_product_variants")
-        .select("id, label, price, qty, shop_products!inner(name, sku, status, is_demo)").in("id", cart.lines.map((l) => l.variantId));
-      const byId = new Map((data ?? []).map((v: any) => [v.id, v]));
+      const db = supabase();
+      const [{ data }, stock, held] = await Promise.all([
+        db.from("shop_product_variants").select("id, label, price, qty, shop_products!inner(name, sku, status, is_demo)").in("id", cart.lines.map((l) => l.variantId)),
+        // stock minus bottles held for pre-order customers (AV-AR stage24); empty before stage24
+        db.rpc("shop_stock_public"),
+        // bottles held for this customer, if they came from the pre-order "it's back" link
+        claimToken() ? db.rpc("shop_claim_info", { p_token: claimToken() }) : Promise.resolve({ data: null }),
+      ]);
+      const avail = new Map<string, number>(Array.isArray(stock.data) ? stock.data.map((r: any) => [r.variant_id, Number(r.available)]) : []);
+      const mine: any = held.data;
+      const byId = new Map((data ?? []).map((v: any) => {
+        const a = avail.has(v.id) ? avail.get(v.id)! : v.qty;
+        return [v.id, { ...v, qty: a + (mine && mine.variant_id === v.id ? Number(mine.qty) : 0) }];
+      }));
       const msgs: string[] = [], next: CartLine[] = [];
       for (const l of cart.lines) {
         const v: any = byId.get(l.variantId);
@@ -97,13 +109,14 @@ export default function Checkout({ s }: { s: Settings }) {
       }
       // 2) place the order (the database checks prices, stock and details)
       const { data, error } = await db.rpc("shop_place_order", { p: {
-        ...f, payment_method: pay, receipt_path: path, items: cart.lines.map((l) => ({ variant_id: l.variantId, qty: l.qty })),
+        ...f, payment_method: pay, receipt_path: path, ...(claimToken() ? { claim: claimToken() } : {}), items: cart.lines.map((l) => ({ variant_id: l.variantId, qty: l.qty })),
       } });
       if (error) throw new Error(error.message);
       try { localStorage.setItem(FORM_KEY, JSON.stringify({ ...f, reference_no: "", notes: "" })); } catch {}
       // 3) ask the server to email the shop owner (never blocks the customer)
       try { fetch("/api/notify", { method: "POST", keepalive: true }).catch(() => {}); } catch {}
       cart.clear();
+      try { localStorage.removeItem(CLAIM_KEY); } catch {}
       router.push(`/order-received?no=${data.order_no}&total=${data.total}&pay=${encodeURIComponent(pay)}`);
     } catch (err: any) {
       setFail(err?.message ?? "Something went wrong. Please try again.");

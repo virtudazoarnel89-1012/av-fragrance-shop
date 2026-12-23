@@ -1,4 +1,4 @@
-// Email alerts to the shop owner: new orders and new contact messages.
+// Email alerts to the shop owner: new orders, new contact messages and new pre-orders (stage 24).
 // Called by the checkout and contact form right after they succeed (POST), and once a day
 // by Vercel Cron as a safety net (GET, see vercel.json). Each order/message is emailed once:
 // the database hands over only items not yet announced (shop_pending_notices, stage 18).
@@ -16,6 +16,7 @@ export const dynamic = "force-dynamic";
 type Item = { name: string; size: string; qty: number; price: number; line_total: number };
 type Order = { id: string; order_no: number; created_at: string; full_name: string; mobile: string; email: string; city: string; province: string;
   payment_method: string; reference_no: string; subtotal: number; shipping_fee: number; total: number; notes: string | null; items: Item[] };
+type Pre = { preorder_no: number; name: string; size: string; qty: number; full_name: string; mobile: string; email: string; created_at: string; waiting: number };
 type Msg = { id: number; name: string; email: string; mobile: string | null; message: string; created_at: string };
 
 const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -59,6 +60,15 @@ function messageEmail(m: Msg, avar: string) {
     <p style="font-size:12px;color:#777">Mark it answered in AV-AR → Messages: <a href="${esc(avar)}/dashboard/shop/messages" style="color:#7D6233">${esc(avar)}/dashboard/shop/messages</a></p>`);
 }
 
+function preorderEmail(r: Pre, avar: string) {
+  return shell(`New pre-order: ${esc(r.name)} × ${r.qty}`, `
+    <div style="color:#777;font-size:13px">${when(r.created_at)} · pre-order #${r.preorder_no}</div>
+    <div style="margin:14px 0;padding:12px 14px;border-radius:10px;background:#F4F4F4;font-size:14px">
+      <b>${esc(r.full_name)}</b> wants <b>${r.qty} × ${esc(r.name)} (${esc(r.size)})</b> when it's back. No payment yet.<br>
+      ${esc(r.mobile)} · ${esc(r.email)}<br><span style="color:#777">Bottles now waiting for ${esc(r.name)}: ${r.waiting}</span></div>
+    ${button(`${avar}/dashboard/shop/preorders`, "Open pre-orders in AV-AR")}`);
+}
+
 async function run() {
   const key = process.env.RESEND_API_KEY, secret = process.env.SHOP_NOTIFY_SECRET;
   if (!key || !secret) return Response.json({ sent: 0, note: "Email alerts are off: add RESEND_API_KEY and SHOP_NOTIFY_SECRET in Vercel." });
@@ -71,6 +81,7 @@ async function run() {
   const mails = [
     ...((data?.orders ?? []) as Order[]).map((o) => ({ subject: `🛍️ New order #${o.order_no} — ${peso(o.total)} (${o.payment_method})`, html: orderEmail(o, avar) })),
     ...((data?.messages ?? []) as Msg[]).map((m) => ({ subject: `💬 New message from ${m.name}`, html: messageEmail(m, avar) })),
+    ...((data?.preorders ?? []) as Pre[]).map((r) => ({ subject: `⏳ New pre-order: ${r.name} × ${r.qty} from ${r.full_name}`, html: preorderEmail(r, avar) })),
   ];
   let sent = 0; const errors: string[] = [];
   for (const m of mails) {

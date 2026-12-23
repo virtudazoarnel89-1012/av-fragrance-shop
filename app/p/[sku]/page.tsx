@@ -6,7 +6,7 @@ import Gallery from "@/components/Gallery";
 import { ProductCard } from "@/components/ProductGrid";
 import MarketButtons from "@/components/MarketButtons";
 import FlipBottle from "@/components/Bottle";
-import { CONCENTRATION_NAMES, SITE_URL, fromPrice, getProduct, getProducts, getSettings, inStock, notesLine, peso, productImages, productMarkets, productUrl, scentStory } from "@/lib/shop";
+import { CONCENTRATION_NAMES, SITE_URL, fromPrice, getProduct, getProducts, getSettings, inStock, preorderOpen, notesLine, peso, productImages, productMarkets, productUrl, scentStory } from "@/lib/shop";
 
 type Props = { params: { sku: string } };
 
@@ -42,7 +42,7 @@ export default async function ProductPage({ params }: Props) {
     "@context": "https://schema.org", "@type": "Product", name: p.name, sku: p.sku, brand: { "@type": "Brand", name: "AV Fragrance" },
     ...(p.description ? { description: p.description } : {}), ...(images.length ? { image: images } : {}),
     offers: p.variants.map((v) => ({ "@type": "Offer", name: `${p.name} ${v.label}`, price: v.price.toFixed(2), priceCurrency: "PHP", url: `${SITE_URL}${productUrl(p)}`,
-      availability: v.qty > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock" })),
+      availability: v.qty > 0 ? "https://schema.org/InStock" : v.preorder && v.preorderLeft > 0 ? "https://schema.org/PreOrder" : "https://schema.org/OutOfStock" })),
   };
 
   return (
@@ -75,7 +75,7 @@ export default async function ProductPage({ params }: Props) {
           <div className="text-sm sub pt-4" style={{ borderTop: "1px solid var(--line)" }}>
             Pay by GCash or bank transfer, then upload your receipt at checkout. Shipping: {s.shipping_fee ? peso(s.shipping_fee) : "free"}{s.free_shipping_min ? ` (free on orders of ${peso(s.free_shipping_min)} or more)` : ""}.{s.delivery_note ? ` ${s.delivery_note}` : ""}
           </div>
-          {!inStock(p) && !p.is_demo && <div className="text-sm" style={{ color: "var(--bad)" }}>Currently sold out.</div>}
+          {!inStock(p) && !p.is_demo && !preorderOpen(p) && <div className="text-sm" style={{ color: "var(--bad)" }}>Currently sold out.</div>}
         </div>
       </div>
 

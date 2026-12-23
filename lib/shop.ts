@@ -8,7 +8,8 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3
 
 export const supabase = () => createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } });
 
-export type Variant = { id: string; label: string; price: number; qty: number; sort: number };
+// qty = bottles that can be bought now (stock minus bottles held for pre-order customers, AV-AR stage24)
+export type Variant = { id: string; label: string; price: number; qty: number; sort: number; preorder: boolean; preorderLeft: number };
 export type Photo = { path: string; sort: number };
 export type Product = {
   id: string; sku: string; name: string; concentration: string | null; scent_family: string | null;
@@ -40,11 +41,24 @@ const SELECT = BASE + "audience, tiktok_shop_url, shopee_url, lazada_url, " + RE
 const SELECT_OLD = BASE + REL; // before AV-AR stage22 is run
 const missingColumn = (e: { message: string } | null) => !!e && /audience|tiktok_shop_url|shopee_url|lazada_url|column/i.test(e.message);
 
-function shape(r: any): Product {
+type Stock = Map<string, { available: number; preorder_on: boolean; preorder_left: number }>;
+
+/** Per size: bottles that can be bought now and pre-order slots left (AV-AR stage24). Empty before stage24 is run. */
+export async function getStock(): Promise<Stock> {
+  if (!SUPABASE_URL) return new Map();
+  const { data, error } = await supabase().rpc("shop_stock_public");
+  if (error || !Array.isArray(data)) return new Map();
+  return new Map(data.map((r: any) => [r.variant_id, { available: Number(r.available), preorder_on: !!r.preorder_on, preorder_left: Number(r.preorder_left) }]));
+}
+
+function shape(r: any, stock: Stock = new Map()): Product {
   return {
     audience: null, tiktok_shop_url: null, shopee_url: null, lazada_url: null,
     ...r, best_for: r.best_for ?? [],
-    variants: [...(r.shop_product_variants ?? [])].map((v: any) => ({ ...v, price: Number(v.price) })).sort((a, b) => a.sort - b.sort),
+    variants: [...(r.shop_product_variants ?? [])].map((v: any) => {
+      const st = stock.get(v.id);
+      return { ...v, price: Number(v.price), qty: st ? st.available : v.qty, preorder: !!st?.preorder_on, preorderLeft: st?.preorder_left ?? 0 };
+    }).sort((a, b) => a.sort - b.sort),
     photos: [...(r.shop_product_photos ?? [])].sort((a: Photo, b: Photo) => a.sort - b.sort),
   };
 }
@@ -52,18 +66,21 @@ function shape(r: any): Product {
 export async function getProducts(): Promise<Product[]> {
   if (!SUPABASE_URL) return [];
   const q = (sel: string) => supabase().from("shop_products").select(sel).eq("status", "Active").order("is_demo").order("created_at");
+  const stockP = getStock();
   let { data, error } = await q(SELECT);
   if (missingColumn(error)) ({ data, error } = await q(SELECT_OLD));
   if (error) { console.error("getProducts", error.message); return []; }
-  return (data ?? []).map(shape).filter((p) => p.variants.length > 0);
+  const stock = await stockP;
+  return (data ?? []).map((r) => shape(r, stock)).filter((p) => p.variants.length > 0);
 }
 
 export async function getProduct(sku: string): Promise<Product | null> {
   if (!SUPABASE_URL) return null;
   const q = (sel: string) => supabase().from("shop_products").select(sel).eq("status", "Active").eq("sku", sku.toUpperCase()).maybeSingle();
+  const stockP = getStock();
   let { data, error } = await q(SELECT);
   if (missingColumn(error)) ({ data } = await q(SELECT_OLD));
-  return data ? shape(data) : null;
+  return data ? shape(data, await stockP) : null;
 }
 
 export async function getSettings(): Promise<Settings> {
@@ -80,6 +97,14 @@ export const peso = (n: number) => "₱" + Number(n).toLocaleString("en-PH", { m
 export const productUrl = (p: Pick<Product, "sku">) => `/p/${encodeURIComponent(p.sku.toLowerCase())}`;
 export const fromPrice = (p: Product) => Math.min(...p.variants.map((v) => v.price));
 export const inStock = (p: Product) => !p.is_demo && p.variants.some((v) => v.qty > 0);
+/** A sold-out size that takes pre-orders and still has slots */
+export const canPreorder = (p: Product, v: Variant) => !p.is_demo && v.qty < 1 && v.preorder && v.preorderLeft > 0;
+export const preorderOpen = (p: Product) => !inStock(p) && p.variants.some((v) => canPreorder(p, v));
+export const preorderFull = (p: Product) => !inStock(p) && !p.is_demo && p.variants.some((v) => v.qty < 1 && v.preorder && v.preorderLeft < 1);
+
+// Pre-order customers who were told it's back get a link with ?claim=…; it lets them buy the bottles held for them
+export const CLAIM_KEY = "avf-claim";
+export type Claim = { token: string; variant_id: string; qty: number; hold_until: string; first_name: string };
 export const notesLine = (p: Product) => [p.notes_top, p.notes_middle, p.notes_base].filter(Boolean).join(" · ");
 
 // Shop filters: scent categories, then occasions

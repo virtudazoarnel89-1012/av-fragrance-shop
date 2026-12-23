@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useCart } from "@/components/Cart";
-import { AUDIENCES, OCCASIONS, SCENT_CATEGORIES, forAudience, fromPrice, inStock, labelImage, peso, productImages, scentStory, productMarkets, productUrl, type Product } from "@/lib/shop";
+import { AUDIENCES, OCCASIONS, SCENT_CATEGORIES, forAudience, fromPrice, inStock, preorderOpen, labelImage, peso, productImages, scentStory, productMarkets, productUrl, type Product } from "@/lib/shop";
 import MarketButtons from "@/components/MarketButtons";
 import { BottleFront } from "@/components/Bottle";
 import { Check } from "lucide-react";
@@ -16,6 +16,7 @@ export function ProductCard({ p, acceptingOrders }: { p: Product; acceptingOrder
   const one = p.variants.length === 1 ? p.variants[0] : null;
   const sizes = p.variants.map((v) => v.label).join(" · ");
   const available = inStock(p);
+  const pre = preorderOpen(p); // sold out, but taking free pre-orders
   const lowest = fromPrice(p);
   function quickAdd() {
     if (!one) return;
@@ -38,11 +39,13 @@ export function ProductCard({ p, acceptingOrders }: { p: Product; acceptingOrder
           <span className="text-lg font-bold">{one ? peso(one.price) : `from ${peso(lowest)}`}</span>
           <span className="text-[13px] sub">{sizes}</span>
         </div>
-        <div className="text-xs" style={{ color: p.is_demo ? "var(--sub)" : available ? "var(--ok)" : "var(--bad)" }}>
-          {p.is_demo ? "Demo product — not for sale" : available ? "In stock" : "Sold out"}
+        <div className="text-xs" style={{ color: p.is_demo ? "var(--sub)" : available ? "var(--ok)" : pre ? "var(--gold)" : "var(--bad)" }}>
+          {p.is_demo ? "Demo product — not for sale" : available ? "In stock" : pre ? "Sold out · pre-order open" : "Sold out"}
         </div>
         <div className="mt-auto pt-2">
-          {p.is_demo || !available || !acceptingOrders
+          {pre
+            ? <Link href={productUrl(p)} className="btn w-full !min-h-[44px]">Pre-order for free</Link>
+            : p.is_demo || !available || !acceptingOrders
             ? <Link href={productUrl(p)} className="btn-ghost w-full !min-h-[44px]">View details</Link>
             : one
               ? <button onClick={quickAdd} disabled={one.qty < 1} className="btn w-full !min-h-[44px]">{added ? <><Check size={16} /> Added</> : "Add to Cart"}</button>
