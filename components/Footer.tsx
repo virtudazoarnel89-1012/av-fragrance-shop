@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/Header";
-import { payMethods, shopMarkets, type Settings } from "@/lib/shop";
+import { payMethods, publicArea, shopMarkets, type Settings } from "@/lib/shop";
 
 export default function Footer({ s }: { s: Settings }) {
   const socials = [["Facebook", s.facebook_url], ["TikTok", s.tiktok_url], ["Instagram", s.instagram_url]].filter(([, u]) => u) as [string, string][];
@@ -17,7 +17,7 @@ export default function Footer({ s }: { s: Settings }) {
           <div className="font-semibold mb-2" style={{ color: "var(--tx)" }}>Contact</div>
           {s.contact_email && <div><a href={`mailto:${s.contact_email}`}>{s.contact_email}</a></div>}
           {s.contact_mobile && <div><a href={`tel:${s.contact_mobile.replace(/\s/g, "")}`}>{s.contact_mobile}</a></div>}
-          {s.location && <div>{s.location}</div>}
+          {publicArea(s.location) && <div>{publicArea(s.location)}</div>}
           <div><Link href="/about#contact">Send us a message</Link></div>
           <div className="mt-3"><Link href="/policies">Shipping, returns and payment</Link></div>
         </div>

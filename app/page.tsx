@@ -71,7 +71,7 @@ export default async function Home() {
           <div className="flex-[1_1_400px]"><div className="eyebrow">About AV Fragrance</div>
             <h2 className="serif mt-2.5 text-[46px] leading-[1.05] font-semibold">Confidence is more than appearance.</h2></div>
           <div className="flex-[1_1_440px] text-base leading-[1.75] sub">
-            <p>AV FRAGRANCE was created for men who believe that confidence is more than appearance. It is about presence, personality, and the impression you leave behind.</p>
+            <p>AV FRAGRANCE was created for men and women who believe that confidence is more than appearance. It is about presence, personality, and the impression you leave behind.</p>
             <Link href="/about" className="inline-block mt-3.5 font-semibold gold">Read our story →</Link>
           </div>
         </div>

@@ -11,6 +11,19 @@ import { Upload, X, Loader2, ShieldCheck } from "lucide-react";
 type Form = { full_name: string; mobile: string; email: string; address: string; city: string; province: string; postal_code: string; notes: string; reference_no: string };
 const EMPTY: Form = { full_name: "", mobile: "", email: "", address: "", city: "", province: "", postal_code: "", notes: "", reference_no: "" };
 const FORM_KEY = "avf-checkout-details";
+// We ship within Metro Manila (see /policies). Other addresses can still order, but are asked to message us first.
+const METRO_CITIES = ["caloocan", "las pinas", "makati", "malabon", "mandaluyong", "manila", "marikina", "muntinlupa", "navotas", "paranaque", "pasay", "pasig", "pateros", "quezon", "san juan", "taguig", "valenzuela"];
+const METRO_NAMES = ["metro manila", "ncr", "national capital region", "national capital", "mm"];
+const plain = (x: string) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[.,()]/g, " ").replace(/\bcity\b|\bof\b/g, " ").replace(/\s+/g, " ").trim();
+const isMetroCity = (x: string) => METRO_CITIES.includes(x);
+// Province must say Metro Manila / NCR, or be one of the 17 Metro Manila cities typed as the province
+const inMetro = (city: string, province: string) => {
+  const c = plain(city), p = plain(province);
+  if (METRO_NAMES.some((m) => p === m || p.includes(m))) return true;
+  // "Quezon" alone is also a province (e.g. Lucena), so it counts only with Quezon City as the city
+  if (isMetroCity(p)) return p !== "quezon" || c === "quezon";
+  return false;
+};
 const claimToken = () => { try { const t = localStorage.getItem(CLAIM_KEY); return t && /^[0-9a-f-]{36}$/i.test(t) ? t : null; } catch { return null; } };
 
 function check(f: Form, pay: string, file: File | null) {
@@ -164,7 +177,7 @@ export default function Checkout({ s }: { s: Settings }) {
             ) : (<>
               <section className="box" aria-labelledby="h-details">
                 <h2 id="h-details" className="text-lg font-semibold">Delivery details</h2>
-                <p className="sub text-sm mb-4">Guest checkout — no account needed.</p>
+                <p className="sub text-sm mb-4">Guest checkout — no account needed. We ship within Metro Manila. Outside Metro Manila? Please <Link href="/about#contact" className="gold font-semibold">message us</Link> before you order.</p>
                 <div className="grid sm:grid-cols-2 gap-3.5">
                   {field("full_name", "Full name", { autoComplete: "name", maxLength: 120 }, true)}
                   {field("mobile", "Mobile number", { autoComplete: "tel", inputMode: "tel", placeholder: "09XX XXX XXXX", maxLength: 16 })}
@@ -173,6 +186,11 @@ export default function Checkout({ s }: { s: Settings }) {
                   {field("city", "City / Municipality", { autoComplete: "address-level2", maxLength: 80 })}
                   {field("province", "Province", { autoComplete: "address-level1", maxLength: 80 })}
                   {field("postal_code", "Postal code", { autoComplete: "postal-code", inputMode: "numeric", maxLength: 4 })}
+                  {f.city.trim().length > 1 && f.province.trim().length > 1 && !inMetro(f.city, f.province) && (
+                    <div className="sm:col-span-2 box text-sm !p-4" role="status" style={{ borderColor: "var(--warn)" }}>
+                      This address looks outside Metro Manila, where we don&apos;t ship yet. Please <Link href="/about#contact" className="gold font-semibold">message us</Link> first so we can check delivery for you{s.facebook_url ? <> (or <a href={s.facebook_url} target="_blank" rel="noopener noreferrer" className="gold font-semibold">on Facebook</a>)</> : null}.
+                    </div>
+                  )}
                   <div className="sm:col-span-2"><label className="lbl" htmlFor="f-notes">Notes for us <span className="sub font-normal">(optional)</span></label>
                     <textarea id="f-notes" className="fld" rows={2} maxLength={500} value={f.notes} onChange={(e) => set("notes", e.target.value)} placeholder="e.g. landmark, best time to deliver" /></div>
                 </div>

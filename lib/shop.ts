@@ -94,6 +94,15 @@ export async function getSettings(): Promise<Settings> {
 // Facebook links pasted from web.facebook.com or m.facebook.com are shown as the standard www.facebook.com address
 const fbUrl = (u: string | null) => (u ? u.replace(/^https?:\/\/(web|m|mbasic)\.facebook\.com\//i, "https://www.facebook.com/") : null);
 
+/** The public sees only the city or town of the shop's location, never the street address (e.g. "Taguig City") */
+export const publicArea = (loc: string | null) => {
+  if (!loc) return null;
+  const city = loc.match(/\b([A-Z][A-Za-z\u00f1\u00d1.]*(?:\s[A-Z][A-Za-z\u00f1\u00d1.]*)?\sCity)\b/);
+  if (city) return city[1].replace(/^(Pempo|Brgy\.?|Barangay)\s/i, "");
+  const parts = loc.split(",").map((x) => x.trim()).filter(Boolean);
+  return parts.length > 1 ? parts.slice(-2).join(", ") : null;
+};
+
 /** Payment methods that are set up in AV-AR (Shop settings): GCash and/or bank transfer */
 export const payMethods = (s: Settings) => [s.gcash_number ? "GCash" : null, s.bank_account_no ? "Bank transfer" : null].filter(Boolean) as string[];
 /** e.g. "GCash" or "GCash or bank transfer" (falls back to GCash before any method is set up) */
