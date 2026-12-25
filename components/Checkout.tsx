@@ -5,28 +5,17 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCart, MAX_QTY, type CartLine } from "@/components/Cart";
-import { CLAIM_KEY, peso, photoUrl, supabase, type Settings } from "@/lib/shop";
+import { CLAIM_KEY, REGIONS, deliveryFee, peso, photoUrl, regionDays, supabase, type Province, type Settings } from "@/lib/shop";
 import { Upload, X, Loader2, ShieldCheck } from "lucide-react";
 
 type Form = { full_name: string; mobile: string; email: string; address: string; city: string; province: string; postal_code: string; notes: string; reference_no: string };
 const EMPTY: Form = { full_name: "", mobile: "", email: "", address: "", city: "", province: "", postal_code: "", notes: "", reference_no: "" };
 const FORM_KEY = "avf-checkout-details";
-// We ship within Metro Manila (see /policies). Other addresses can still order, but are asked to message us first.
-const METRO_CITIES = ["caloocan", "las pinas", "makati", "malabon", "mandaluyong", "manila", "marikina", "muntinlupa", "navotas", "paranaque", "pasay", "pasig", "pateros", "quezon", "san juan", "taguig", "valenzuela"];
-const METRO_NAMES = ["metro manila", "ncr", "national capital region", "national capital", "mm"];
-const plain = (x: string) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[.,()]/g, " ").replace(/\bcity\b|\bof\b/g, " ").replace(/\s+/g, " ").trim();
-const isMetroCity = (x: string) => METRO_CITIES.includes(x);
-// Province must say Metro Manila / NCR, or be one of the 17 Metro Manila cities typed as the province
-const inMetro = (city: string, province: string) => {
-  const c = plain(city), p = plain(province);
-  if (METRO_NAMES.some((m) => p === m || p.includes(m))) return true;
-  // "Quezon" alone is also a province (e.g. Lucena), so it counts only with Quezon City as the city
-  if (isMetroCity(p)) return p !== "quezon" || c === "quezon";
-  return false;
-};
+// The delivery fee depends on the region of the province the buyer picks (AV-AR stage25).
+// The database works out the same fee again when the order is placed (shop_place_order).
 const claimToken = () => { try { const t = localStorage.getItem(CLAIM_KEY); return t && /^[0-9a-f-]{36}$/i.test(t) ? t : null; } catch { return null; } };
 
-function check(f: Form, pay: string, file: File | null) {
+function check(f: Form, pay: string, file: File | null, provinces: Province[]) {
   const e: Partial<Record<keyof Form | "receipt" | "pay", string>> = {};
   const mobile = f.mobile.replace(/[\s\-()]/g, "");
   if (f.full_name.trim().length < 2) e.full_name = "Please enter your full name.";
@@ -34,7 +23,7 @@ function check(f: Form, pay: string, file: File | null) {
   if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(f.email.trim())) e.email = "Please enter a valid email address.";
   if (f.address.trim().length < 5) e.address = "Please enter your house no., street and barangay.";
   if (f.city.trim().length < 2) e.city = "Please enter your city or municipality.";
-  if (f.province.trim().length < 2) e.province = "Please enter your province.";
+  if (!provinces.some((p) => p.name === f.province)) e.province = "Please pick your province from the list.";
   if (!/^\d{4}$/.test(f.postal_code.trim())) e.postal_code = "4 digits, e.g. 1630.";
   if (!pay) e.pay = "Please choose GCash or bank transfer.";
   if (f.reference_no.trim().length < 4) e.reference_no = "Enter the reference number from your receipt.";
@@ -42,7 +31,7 @@ function check(f: Form, pay: string, file: File | null) {
   return e;
 }
 
-export default function Checkout({ s }: { s: Settings }) {
+export default function Checkout({ s, provinces }: { s: Settings; provinces: Province[] }) {
   const cart = useCart();
   const router = useRouter();
   const [issues, setIssues] = useState<string[]>([]);
@@ -56,7 +45,7 @@ export default function Checkout({ s }: { s: Settings }) {
   const uploaded = useRef<{ file: File; path: string } | null>(null);
 
   // remember the customer's details on this device (not the payment proof)
-  useEffect(() => { try { const v = JSON.parse(localStorage.getItem(FORM_KEY) ?? "null"); if (v) setF({ ...EMPTY, ...v, reference_no: "", notes: "" }); } catch {} }, []);
+  useEffect(() => { try { const v = JSON.parse(localStorage.getItem(FORM_KEY) ?? "null"); if (v) setF({ ...EMPTY, ...v, reference_no: "", notes: "", province: provinces.some((p) => p.name === v.province) ? v.province : "" }); } catch {} }, [provinces]);
 
   // refresh prices and stock from the database
   useEffect(() => {
@@ -92,7 +81,9 @@ export default function Checkout({ s }: { s: Settings }) {
   }, [cart, checked]);
 
   const freeShip = s.free_shipping_min !== null && cart.subtotal >= s.free_shipping_min;
-  const ship = cart.lines.length ? (freeShip ? 0 : s.shipping_fee) : 0;
+  // the fee appears as soon as the buyer picks a province
+  const region = provinces.find((p) => p.name === f.province)?.region ?? null;
+  const ship = cart.lines.length && region ? deliveryFee(s, region, cart.subtotal) : 0;
   const total = cart.subtotal + ship;
   const set = (k: keyof Form, v: string) => setF((x) => ({ ...x, [k]: v }));
 
@@ -105,7 +96,7 @@ export default function Checkout({ s }: { s: Settings }) {
 
   async function placeOrder() {
     setFail(null);
-    const e = check(f, pay, file);
+    const e = check(f, pay, file, provinces);
     setErrs(e);
     if (Object.keys(e).length) { document.querySelector("[aria-invalid='true']")?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     setBusy(true);
@@ -122,7 +113,7 @@ export default function Checkout({ s }: { s: Settings }) {
       }
       // 2) place the order (the database checks prices, stock and details)
       const { data, error } = await db.rpc("shop_place_order", { p: {
-        ...f, payment_method: pay, receipt_path: path, ...(claimToken() ? { claim: claimToken() } : {}), items: cart.lines.map((l) => ({ variant_id: l.variantId, qty: l.qty })),
+        ...f, payment_method: pay, receipt_path: path, fee_mode: "region", expected_shipping: ship, ...(claimToken() ? { claim: claimToken() } : {}), items: cart.lines.map((l) => ({ variant_id: l.variantId, qty: l.qty })),
       } });
       if (error) throw new Error(error.message);
       try { localStorage.setItem(FORM_KEY, JSON.stringify({ ...f, reference_no: "", notes: "" })); } catch {}
@@ -177,18 +168,30 @@ export default function Checkout({ s }: { s: Settings }) {
             ) : (<>
               <section className="box" aria-labelledby="h-details">
                 <h2 id="h-details" className="text-lg font-semibold">Delivery details</h2>
-                <p className="sub text-sm mb-4">Guest checkout — no account needed. We ship within Metro Manila. Outside Metro Manila? Please <Link href="/about#contact" className="gold font-semibold">message us</Link> before you order.</p>
+                <p className="sub text-sm mb-4">Guest checkout — no account needed. We deliver nationwide. The delivery fee is added when you pick your province.</p>
                 <div className="grid sm:grid-cols-2 gap-3.5">
                   {field("full_name", "Full name", { autoComplete: "name", maxLength: 120 }, true)}
                   {field("mobile", "Mobile number", { autoComplete: "tel", inputMode: "tel", placeholder: "09XX XXX XXXX", maxLength: 16 })}
                   {field("email", "Email (Gmail)", { autoComplete: "email", type: "email", placeholder: "yourname@gmail.com", maxLength: 120 })}
                   {field("address", "Complete address", { autoComplete: "address-line1", placeholder: "House no., street, barangay", maxLength: 250 }, true)}
                   {field("city", "City / Municipality", { autoComplete: "address-level2", maxLength: 80 })}
-                  {field("province", "Province", { autoComplete: "address-level1", maxLength: 80 })}
+                  <div>
+                    <label className="lbl" htmlFor="f-province">Province</label>
+                    <select id="f-province" className="fld" value={f.province} onChange={(e) => set("province", e.target.value)} autoComplete="address-level1"
+                      aria-invalid={!!errs.province} aria-describedby={errs.province ? "e-province" : undefined}>
+                      <option value="">Choose your province</option>
+                      {REGIONS.map((r) => (
+                        <optgroup key={r} label={r}>
+                          {provinces.filter((p) => p.region === r).map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
+                        </optgroup>
+                      ))}
+                    </select>
+                    {errs.province && <div id="e-province" className="err mt-1">{errs.province}</div>}
+                  </div>
                   {field("postal_code", "Postal code", { autoComplete: "postal-code", inputMode: "numeric", maxLength: 4 })}
-                  {f.city.trim().length > 1 && f.province.trim().length > 1 && !inMetro(f.city, f.province) && (
-                    <div className="sm:col-span-2 box text-sm !p-4" role="status" style={{ borderColor: "var(--warn)" }}>
-                      This address looks outside Metro Manila, where we don&apos;t ship yet. Please <Link href="/about#contact" className="gold font-semibold">message us</Link> first so we can check delivery for you{s.facebook_url ? <> (or <a href={s.facebook_url} target="_blank" rel="noopener noreferrer" className="gold font-semibold">on Facebook</a>)</> : null}.
+                  {region && (
+                    <div className="sm:col-span-2 text-sm sub" role="status">
+                      Delivery to {region === "Metro Manila" ? "Metro Manila" : `${f.province} (${region})`}: <b style={{ color: "var(--tx)" }}>{ship ? peso(ship) : "free"}</b>{regionDays(s, region) ? `, arrives ${regionDays(s, region)} after we confirm your payment` : ""}.
                     </div>
                   )}
                   <div className="sm:col-span-2"><label className="lbl" htmlFor="f-notes">Notes for us <span className="sub font-normal">(optional)</span></label>
@@ -206,7 +209,12 @@ export default function Checkout({ s }: { s: Settings }) {
                   })}
                 </div>
                 {errs.pay && <div className="err mt-1">{errs.pay}</div>}
-                {pay && (
+                {pay && !region && (
+                  <div className="mt-4 rounded-2xl p-4 text-[15px]" style={{ background: "var(--soft)", border: "1px solid var(--line)" }} role="status">
+                    Pick your province above first, so we can add the delivery fee and show the exact amount to send.
+                  </div>
+                )}
+                {pay && region && (
                   <div className="mt-4 rounded-2xl p-4 text-[15px] flex flex-col gap-1.5" style={{ background: "var(--soft)", border: "1px solid var(--gold)" }}>
                     <div className="font-bold">Send exactly {peso(total)} to:</div>
                     {pay === "GCash"
@@ -234,9 +242,9 @@ export default function Checkout({ s }: { s: Settings }) {
           <aside className="box flex-[1_1_300px] min-w-0 flex flex-col gap-3.5 md:sticky md:top-4" aria-label="Order summary">
             <h2 className="text-lg font-semibold">Order summary</h2>
             <div className="flex justify-between sub text-[15px]"><span>Subtotal ({cart.count} item{cart.count === 1 ? "" : "s"})</span><span>{peso(cart.subtotal)}</span></div>
-            <div className="flex justify-between sub text-[15px]"><span>Shipping</span><span>{ship ? peso(ship) : "Free"}</span></div>
+            <div className="flex justify-between sub text-[15px]"><span>Delivery{region ? ` (${region})` : ""}</span><span>{!region ? "Pick your province" : ship ? peso(ship) : "Free"}</span></div>
             {s.free_shipping_min !== null && !freeShip && <div className="text-xs sub">Add {peso(s.free_shipping_min - cart.subtotal)} more for free shipping.</div>}
-            <div className="flex justify-between text-xl font-bold pt-3.5" style={{ borderTop: "1px solid var(--line)" }}><span>Total</span><span>{peso(total)}</span></div>
+            <div className="flex justify-between text-xl font-bold pt-3.5" style={{ borderTop: "1px solid var(--line)" }}><span>Total</span><span>{peso(total)}{!region && <span className="block text-xs font-normal sub text-right">plus delivery</span>}</span></div>
             {s.accepting_orders && <button onClick={placeOrder} disabled={busy} className="btn !min-h-[56px] text-base">{busy ? <><Loader2 size={18} className="animate-spin" /> Placing order…</> : "Place order"}</button>}
             {fail && <div className="err" role="alert">{fail}</div>}
             <p className="text-[13px] leading-relaxed sub flex gap-2 m-0"><ShieldCheck size={16} className="shrink-0 mt-0.5" /><span>Your order is saved as “Awaiting payment check”. It is confirmed only after we verify your payment. <Link href="/policies" className="gold font-semibold">Shipping, returns and payment</Link></span></p>

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getSettings, payMethods, payText, peso } from "@/lib/shop";
+import { REGIONS, getSettings, payMethods, payText, peso, regionDays, regionFee } from "@/lib/shop";
 
 export const metadata: Metadata = {
   title: "Shipping, returns and payment",
@@ -17,13 +17,10 @@ function Part({ id, title, children }: { id: string; title: string; children: Re
   );
 }
 
-// Text approved by Shon (Dec 2026). Payment methods, shipping fee and pre-order hold days come from AV-AR Shop settings.
+// Text approved by Shon (Dec 2026). Payment methods, delivery fees and days per region, and pre-order hold days come from AV-AR Shop settings.
 export default async function Policies() {
   const s = await getSettings();
   const methods = payMethods(s);
-  const shipping = s.shipping_fee === 0
-    ? "Shipping is free on every order."
-    : `Shipping is ${peso(s.shipping_fee)}${s.free_shipping_min ? `, and free on orders of ${peso(s.free_shipping_min)} or more` : ""}.`;
   const hold = Number(s.preorder_hold_days) > 0 ? Number(s.preorder_hold_days) : 7;
   const refundTo = methods.length === 2 ? "your GCash or bank account" : methods[0] === "Bank transfer" ? "your bank account" : "your GCash";
   const nav = [["payment", "Payment"], ["shipping", "Shipping"], ["preorders", "Pre-orders"], ["cancellations", "Cancellations"], ["returns", "Returns and refunds"], ["contact", "Questions"]];
@@ -44,9 +41,20 @@ export default async function Policies() {
         </Part>
 
         <Part id="shipping" title="Shipping">
-          <li>{shipping}</li>
-          <li>We ship within Metro Manila. Your order arrives 3 to 4 days after we confirm your payment.</li>
-          <li>If you&apos;re outside Metro Manila, please <Link href="#contact" className="gold font-semibold">message us</Link> before you order.</li>
+          <li>We ship nationwide. The delivery fee depends on your region and is added at checkout when you pick your province:</li>
+          <li className="list-none -ml-5">
+            <table className="w-full text-[15px] border-collapse">
+              <thead><tr className="text-left"><th className="py-1.5 font-semibold">Region</th><th className="py-1.5 font-semibold">Delivery fee</th><th className="py-1.5 font-semibold">Arrives after we confirm your payment</th></tr></thead>
+              <tbody>
+                {REGIONS.map((r) => (
+                  <tr key={r} style={{ borderTop: "1px solid var(--line)" }}>
+                    <td className="py-1.5">{r}</td><td className="py-1.5">{regionFee(s, r) ? peso(regionFee(s, r)) : "Free"}</td><td className="py-1.5">{regionDays(s, r)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </li>
+          {s.free_shipping_min ? <li>Delivery is free anywhere on orders of {peso(s.free_shipping_min)} or more.</li> : null}
           <li>We&apos;ll text or email you when your order ships.</li>
         </Part>
 

@@ -26,6 +26,9 @@ export type Settings = {
   facebook_url: string | null; tiktok_url: string | null; instagram_url: string | null; fda_cpn: string | null; accepting_orders: boolean;
   tiktok_shop_url: string | null; shopee_shop_url: string | null; lazada_shop_url: string | null; show_marketplace_links: boolean;
   preorder_hold_days?: number | null;
+  // AV-AR stage25: delivery fee and days for each region
+  ship_fee_metro: number; ship_fee_luzon: number; ship_fee_visayas: number; ship_fee_mindanao: number;
+  ship_days_metro: string; ship_days_luzon: string; ship_days_visayas: string; ship_days_mindanao: string;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -33,6 +36,8 @@ export const DEFAULT_SETTINGS: Settings = {
   gcash_number: null, gcash_name: null, bank_name: null, bank_account_name: null, bank_account_no: null,
   contact_email: null, contact_mobile: null, location: null, facebook_url: null, tiktok_url: null, instagram_url: null, fda_cpn: null, accepting_orders: false,
   tiktok_shop_url: null, shopee_shop_url: null, lazada_shop_url: null, show_marketplace_links: true,
+  ship_fee_metro: 0, ship_fee_luzon: 120, ship_fee_visayas: 150, ship_fee_mindanao: 170,
+  ship_days_metro: "3 to 4 days", ship_days_luzon: "5 to 7 days", ship_days_visayas: "7 to 10 days", ship_days_mindanao: "7 to 10 days",
 };
 
 // The public may read these columns only (never your cost)
@@ -88,7 +93,35 @@ export async function getSettings(): Promise<Settings> {
   if (!SUPABASE_URL) return DEFAULT_SETTINGS;
   const { data } = await supabase().from("shop_settings").select("*").eq("id", 1).maybeSingle();
   const merged = { ...DEFAULT_SETTINGS, ...(data ?? {}) };
-  return { ...merged, facebook_url: fbUrl(merged.facebook_url), shipping_fee: Number(data?.shipping_fee ?? 0), free_shipping_min: data?.free_shipping_min === null || data?.free_shipping_min === undefined ? null : Number(data.free_shipping_min) };
+  const n = (k: keyof Settings) => Number(merged[k] ?? DEFAULT_SETTINGS[k]);
+  return {
+    ...merged, facebook_url: fbUrl(merged.facebook_url), shipping_fee: Number(data?.shipping_fee ?? 0),
+    free_shipping_min: data?.free_shipping_min === null || data?.free_shipping_min === undefined ? null : Number(data.free_shipping_min),
+    ship_fee_metro: n("ship_fee_metro"), ship_fee_luzon: n("ship_fee_luzon"), ship_fee_visayas: n("ship_fee_visayas"), ship_fee_mindanao: n("ship_fee_mindanao"),
+  };
+}
+
+// ---- Delivery fee by region (AV-AR stage25) ----
+export const REGIONS = ["Metro Manila", "Luzon", "Visayas", "Mindanao"] as const;
+export type Region = (typeof REGIONS)[number];
+export type Province = { name: string; region: Region };
+const KEY: Record<Region, "metro" | "luzon" | "visayas" | "mindanao"> = { "Metro Manila": "metro", Luzon: "luzon", Visayas: "visayas", Mindanao: "mindanao" };
+/** Delivery fee for a region before any free-shipping minimum */
+export const regionFee = (s: Settings, r: Region) => Number(s[`ship_fee_${KEY[r]}`]);
+export const regionDays = (s: Settings, r: Region) => String(s[`ship_days_${KEY[r]}`] || "");
+/** Fee for this region and order subtotal (the free-shipping minimum makes any region free) */
+export const deliveryFee = (s: Settings, r: Region, subtotal: number) => (s.free_shipping_min !== null && subtotal >= s.free_shipping_min ? 0 : regionFee(s, r));
+/** e.g. "free in Metro Manila, ₱120 in Luzon, ₱150 in Visayas and ₱170 in Mindanao" */
+export const feeText = (s: Settings) => {
+  const parts = REGIONS.map((r) => (regionFee(s, r) ? `${peso(regionFee(s, r))} in ${r}` : `free in ${r}`));
+  return parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1];
+};
+/** Every province (and Metro Manila) with its region, for the checkout list */
+export async function getProvinces(): Promise<Province[]> {
+  if (!SUPABASE_URL) return [];
+  const { data, error } = await supabase().from("shop_ship_provinces").select("name, region").order("name");
+  if (error || !Array.isArray(data)) return [];
+  return data.filter((p: any) => (REGIONS as readonly string[]).includes(p.region)) as Province[];
 }
 
 // Facebook links pasted from web.facebook.com or m.facebook.com are shown as the standard www.facebook.com address

@@ -24,7 +24,7 @@ const THEME_BOOT = `try{if(localStorage.getItem('avf-theme')==='light')document.
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const s = await getSettings();
-  const ship = s.free_shipping_min ? `Free shipping on orders of ${peso(s.free_shipping_min)} or more` : s.delivery_note || "Delivered to your door";
+  const ship = s.free_shipping_min ? `Free shipping on orders of ${peso(s.free_shipping_min)} or more` : s.ship_fee_metro === 0 ? "Free delivery in Metro Manila · We ship nationwide" : "We ship nationwide";
   return (
     <html lang="en-PH" suppressHydrationWarning>
       <head>

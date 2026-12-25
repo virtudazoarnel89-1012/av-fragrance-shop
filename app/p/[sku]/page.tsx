@@ -6,7 +6,7 @@ import Gallery from "@/components/Gallery";
 import { ProductCard } from "@/components/ProductGrid";
 import MarketButtons from "@/components/MarketButtons";
 import FlipBottle from "@/components/Bottle";
-import { CONCENTRATION_NAMES, SITE_URL, fromPrice, getProduct, getProducts, getSettings, inStock, preorderOpen, notesLine, payText, peso, productImages, productMarkets, productUrl, scentStory } from "@/lib/shop";
+import { CONCENTRATION_NAMES, SITE_URL, fromPrice, getProduct, getProducts, getSettings, inStock, preorderOpen, notesLine, payText, peso, productImages, productMarkets, productUrl, scentStory, feeText } from "@/lib/shop";
 
 type Props = { params: { sku: string } };
 
@@ -73,7 +73,7 @@ export default async function ProductPage({ params }: Props) {
           )}
           {p.description && <p className="text-[15px] leading-[1.75] m-0 whitespace-pre-line" style={{ color: "var(--tx)" }}>{p.description}</p>}
           <div className="text-sm sub pt-4" style={{ borderTop: "1px solid var(--line)" }}>
-            Pay by {payText(s)}, then upload your receipt at checkout. Shipping: {s.shipping_fee ? peso(s.shipping_fee) : "free"}{s.free_shipping_min ? ` (free on orders of ${peso(s.free_shipping_min)} or more)` : ""}.{s.delivery_note ? ` ${s.delivery_note}` : ""} <Link href="/policies" className="gold font-semibold">Shipping, returns and payment</Link>
+            Pay by {payText(s)}, then upload your receipt at checkout. Delivery: {feeText(s)}{s.free_shipping_min ? ` (free on orders of ${peso(s.free_shipping_min)} or more)` : ""}. <Link href="/policies" className="gold font-semibold">Shipping, returns and payment</Link>
           </div>
           {!inStock(p) && !p.is_demo && !preorderOpen(p) && <div className="text-sm" style={{ color: "var(--bad)" }}>Currently sold out.</div>}
         </div>
