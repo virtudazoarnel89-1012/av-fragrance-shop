@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useCart } from "@/components/Cart";
 import { Moon, Sun, ShoppingBag, Menu, X } from "lucide-react";
@@ -42,11 +42,27 @@ export default function Header({ notice }: { notice: string }) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
   useEffect(() => setOpen(false), [path]);
+  // The banner + header stay fixed at the top while scrolling. Their height is shared as --hdr
+  // so jump links (#shop, #contact) and the checkout summary stop just below the header, not under it.
+  const bar = useRef<HTMLDivElement>(null);
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    const setH = () => document.documentElement.style.setProperty("--hdr", `${el.offsetHeight}px`);
+    setH();
+    const ro = new ResizeObserver(setH);
+    ro.observe(el);
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { ro.disconnect(); window.removeEventListener("scroll", onScroll); };
+  }, []);
   const nav = [{ href: "/#shop", label: "Shop" }, { href: "/about", label: "About" }, { href: "/policies", label: "Shipping & returns" }, { href: "/about#contact", label: "Contact" }];
   return (
-    <>
+    <div ref={bar} className="sticky top-0 z-50" style={{ background: "var(--bg)", boxShadow: scrolled ? "0 6px 18px rgba(0,0,0,.28)" : undefined, transition: "box-shadow .2s" }}>
       <div style={{ background: "var(--gold)", color: "#101010" }} className="text-center text-[13px] font-semibold px-4 py-2">{notice}</div>
-      <header className="wrap flex items-center gap-4 py-4 md:py-5" style={{ borderBottom: path === "/" ? undefined : "1px solid var(--line)" }}>
+      <header className="wrap flex items-center gap-4 py-3 md:py-4" style={{ borderBottom: path === "/" && !scrolled ? undefined : "1px solid var(--line)" }}>
         <button className="icon-btn md:hidden" onClick={() => setOpen(!open)} aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open}>{open ? <X size={20} /> : <Menu size={20} />}</button>
         <Link href="/" aria-label="AV Fragrance home" className="no-underline mx-auto md:mx-0"><Logo /></Link>
         <nav aria-label="Main" className="hidden md:flex gap-7 ml-auto text-[15px]">
@@ -65,6 +81,6 @@ export default function Header({ notice }: { notice: string }) {
           {nav.map((n) => <Link key={n.href} href={n.href} className="py-3 text-lg no-underline" style={{ borderBottom: "1px solid var(--line)" }}>{n.label}</Link>)}
         </nav>
       )}
-    </>
+    </div>
   );
 }

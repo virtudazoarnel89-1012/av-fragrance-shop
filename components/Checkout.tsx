@@ -239,7 +239,7 @@ export default function Checkout({ s, provinces }: { s: Settings; provinces: Pro
             </>)}
           </div>
 
-          <aside className="box flex-[1_1_300px] min-w-0 flex flex-col gap-3.5 md:sticky md:top-4" aria-label="Order summary">
+          <aside className="box flex-[1_1_300px] min-w-0 flex flex-col gap-3.5 md:sticky md:top-[calc(var(--hdr,0px)+16px)]" aria-label="Order summary">
             <h2 className="text-lg font-semibold">Order summary</h2>
             <div className="flex justify-between sub text-[15px]"><span>Subtotal ({cart.count} item{cart.count === 1 ? "" : "s"})</span><span>{peso(cart.subtotal)}</span></div>
             <div className="flex justify-between sub text-[15px]"><span>Delivery{region ? ` (${region})` : ""}</span><span>{!region ? "Pick your province" : ship ? peso(ship) : "Free"}</span></div>

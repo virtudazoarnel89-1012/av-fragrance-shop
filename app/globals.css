@@ -17,6 +17,8 @@ html.light {
   color-scheme: light;
 }
 html, body { background: var(--bg); color: var(--tx); }
+/* Jump links land just below the fixed header (--hdr is set by the Header). */
+html { scroll-padding-top: var(--hdr, 0px); }
 body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 a { color: inherit; }
 .serif { font-family: 'Cormorant Garamond', Georgia, serif; }
