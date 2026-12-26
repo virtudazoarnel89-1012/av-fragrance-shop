@@ -33,15 +33,15 @@ export default async function Home() {
           <div className="flex-[1_1_520px] min-w-0 grid gap-x-4 gap-y-6 justify-items-center grid-cols-2 lg:grid-cols-4">
             {bottles.map(({ p, story }, i) => (
               <div key={p.id} className="flex flex-col items-center gap-2" style={{ marginTop: i % 2 === 0 ? 0 : 28 }}>
-                {bottlePhoto(p) && !p.photos.length
+                {bottlePhoto(p)
                   // eslint-disable-next-line @next/next/no-img-element
                   ? <Link href={productUrl(p)} aria-label={p.name} className="block rounded-2xl overflow-hidden" style={{ width: 150, height: 264, background: "#fff" }}><img src={bottleOnly(p)!} alt={`${p.name} sample bottle photo`} className="w-full h-full object-contain" /></Link>
                   : <FlipBottle name={p.name} story={story} width={150} />}
                 <Link href={productUrl(p)} className="serif text-xl font-semibold no-underline">{p.name}</Link>
               </div>
             ))}
-            <p className="col-span-full text-xs sub text-center m-0">{bottles.every(({ p }) => bottlePhoto(p) && !p.photos.length) ? SAMPLE_PHOTO_NOTE
-              : bottles.some(({ p }) => bottlePhoto(p) && !p.photos.length)
+            <p className="col-span-full text-xs sub text-center m-0">{bottles.every(({ p }) => bottlePhoto(p)) ? SAMPLE_PHOTO_NOTE
+              : bottles.some(({ p }) => bottlePhoto(p))
               ? <>Point at a drawn bottle, or tap it, to read the meaning of its name. {SAMPLE_PHOTO_NOTE}</>
               : "Point at a bottle, or tap it, to read the meaning of its name."}</p>
           </div>

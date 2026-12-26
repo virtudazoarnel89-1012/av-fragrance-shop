@@ -181,20 +181,21 @@ export function scentStory(p: Pick<Product, "name">): ScentStory | null {
   const k = p.name.trim().toLowerCase(), s = STORIES[k], label = LABELS[k];
   return s && label ? { ...s, label } : null;
 }
-// Sample photos of a real bottle with its sticker, shown until product photos are uploaded in AV-AR (files in /public/bottles).
-// They are reference pictures, so the shop always shows SAMPLE_PHOTO_NOTE with them.
+// Sample pictures of the bottle with its sticker (files in /public/bottles). They come first, ahead of the photos
+// uploaded in AV-AR (the sticker artwork, Dec 2026). They are reference pictures, so the shop always shows
+// SAMPLE_PHOTO_NOTE with them. When real product photos are uploaded, take the scent out of BOTTLE_PHOTOS.
 const BOTTLE_PHOTOS: Record<string, string> = { haribon: "/bottles/haribon.jpg", theos: "/bottles/theos.jpg", "velvet paw": "/bottles/velvet-paw.jpg", "stardust bloom": "/bottles/stardust-bloom.jpg" };
 /** The whole sample picture (bottle, its label and the picture's own disclaimer line), for the product page */
 export const bottlePhoto = (p: Pick<Product, "name">) => BOTTLE_PHOTOS[p.name.trim().toLowerCase()] ?? null;
 /** The bottle alone, cropped from the sample picture, for product cards, the home page and the cart */
 export const bottleOnly = (p: Pick<Product, "name">) => bottlePhoto(p)?.replace(/\.jpg$/, "-bottle.jpg") ?? null;
-/** true when the product shows a sample bottle photo (no uploaded photos yet) */
-export const showsSamplePhoto = (p: Pick<Product, "name" | "photos">) => !p.photos.length && !!bottlePhoto(p);
+/** true when the product shows a sample bottle picture */
+export const showsSamplePhoto = (p: Pick<Product, "name" | "photos">) => !!bottlePhoto(p);
 export const SAMPLE_PHOTO_NOTE = "Sample photo for reference only. The actual bottle and label may differ.";
-/** The picture saved with a cart line: first uploaded photo, else the sample bottle photo, else the label artwork */
-export const cartPhoto = (p: Pick<Product, "name" | "photos">) => p.photos[0]?.path ?? bottleOnly(p) ?? labelImage(p);
-/** All pictures of a product (full URLs): its uploaded photos, else its sample bottle photo and label artwork */
-export const productImages = (p: Product) => (p.photos.length ? p.photos.map((x) => photoUrl(x.path)) : [bottlePhoto(p), labelImage(p)].filter(Boolean) as string[]);
+/** The picture saved with a cart line: the sample bottle, else the first uploaded photo, else the label artwork */
+export const cartPhoto = (p: Pick<Product, "name" | "photos">) => bottleOnly(p) ?? p.photos[0]?.path ?? labelImage(p);
+/** All pictures of a product (full URLs): its sample bottle picture first, then its uploaded photos (else its label artwork) */
+export const productImages = (p: Product) => [bottlePhoto(p), ...(p.photos.length ? p.photos.map((x) => photoUrl(x.path)) : [labelImage(p)])].filter(Boolean) as string[];
 
 // "Buy on …" buttons: only marketplaces whose link is filled
 export const MARKETS = [{ key: "tiktok_shop_url", label: "TikTok Shop" }, { key: "shopee_url", label: "Shopee" }, { key: "lazada_url", label: "Lazada" }] as const;
