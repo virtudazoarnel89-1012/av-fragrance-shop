@@ -183,7 +183,7 @@ export function scentStory(p: Pick<Product, "name">): ScentStory | null {
 }
 // Sample photos of a real bottle with its sticker, shown until product photos are uploaded in AV-AR (files in /public/bottles).
 // They are reference pictures, so the shop always shows SAMPLE_PHOTO_NOTE with them.
-const BOTTLE_PHOTOS: Record<string, string> = { haribon: "/bottles/haribon.jpg", "velvet paw": "/bottles/velvet-paw.jpg" };
+const BOTTLE_PHOTOS: Record<string, string> = { haribon: "/bottles/haribon.jpg", theos: "/bottles/theos.jpg", "velvet paw": "/bottles/velvet-paw.jpg", "stardust bloom": "/bottles/stardust-bloom.jpg" };
 /** The whole sample picture (bottle, its label and the picture's own disclaimer line), for the product page */
 export const bottlePhoto = (p: Pick<Product, "name">) => BOTTLE_PHOTOS[p.name.trim().toLowerCase()] ?? null;
 /** The bottle alone, cropped from the sample picture, for product cards, the home page and the cart */

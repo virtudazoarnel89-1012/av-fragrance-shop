@@ -40,7 +40,8 @@ export default async function Home() {
                 <Link href={productUrl(p)} className="serif text-xl font-semibold no-underline">{p.name}</Link>
               </div>
             ))}
-            <p className="col-span-full text-xs sub text-center m-0">{bottles.some(({ p }) => bottlePhoto(p) && !p.photos.length)
+            <p className="col-span-full text-xs sub text-center m-0">{bottles.every(({ p }) => bottlePhoto(p) && !p.photos.length) ? SAMPLE_PHOTO_NOTE
+              : bottles.some(({ p }) => bottlePhoto(p) && !p.photos.length)
               ? <>Point at a drawn bottle, or tap it, to read the meaning of its name. {SAMPLE_PHOTO_NOTE}</>
               : "Point at a bottle, or tap it, to read the meaning of its name."}</p>
           </div>
