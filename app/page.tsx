@@ -1,10 +1,10 @@
 import Link from "next/link";
 import ProductGrid from "@/components/ProductGrid";
 import FlipBottle from "@/components/Bottle";
-import { SITE_URL, getProducts, getSettings, labelImage, payText, photoUrl, productUrl, scentStory, shopMarkets, bottlePhoto, bottleOnly, SAMPLE_PHOTO_NOTE } from "@/lib/shop";
+import { SITE_URL, getProducts, getSettings, labelImage, payText, photoUrl, productUrl, scentStory, shopMarkets, bottlePhoto, bottleOnly, SAMPLE_PHOTO_NOTE, getPromo } from "@/lib/shop";
 
 export default async function Home() {
-  const [products, s] = await Promise.all([getProducts(), getSettings()]);
+  const [products, s, promo] = await Promise.all([getProducts(), getSettings(), getPromo()]);
   const hero = products.find((p) => !p.is_demo && p.photos[0]) ?? products.find((p) => p.photos[0]);
   // until bottle photos are uploaded, the hero shows the scents' label artwork
   const labels = hero ? [] : products.map((p) => ({ name: p.name, src: labelImage(p) })).filter((x) => x.src).slice(0, 4) as { name: string; src: string }[];
@@ -68,7 +68,7 @@ export default async function Home() {
         <h2 className="serif text-5xl font-semibold">Featured fragrances</h2>
         <p className="sub mt-1.5 mb-5">Filter by who it&apos;s for, by scent or by occasion.</p>
         {!s.accepting_orders && <div className="box mb-6 text-sm" style={{ borderColor: "var(--gold)" }}>We&apos;re not taking orders yet — opening soon. You can browse our fragrances in the meantime.</div>}
-        <ProductGrid products={products} acceptingOrders={s.accepting_orders} />
+        <ProductGrid products={products} acceptingOrders={s.accepting_orders} promo={promo} />
       </section>
 
       {/* Brand */}

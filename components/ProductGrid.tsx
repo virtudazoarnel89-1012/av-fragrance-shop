@@ -2,12 +2,13 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useCart } from "@/components/Cart";
-import { AUDIENCES, OCCASIONS, SCENT_CATEGORIES, forAudience, fromPrice, inStock, preorderOpen, cartPhoto, peso, productImages, scentStory, showsSamplePhoto, bottleOnly, productMarkets, productUrl, type Product } from "@/lib/shop";
+import { AUDIENCES, OCCASIONS, SCENT_CATEGORIES, forAudience, fromPrice, inStock, preorderOpen, cartPhoto, peso, productImages, scentStory, showsSamplePhoto, bottleOnly, productMarkets, productUrl, NO_PROMO, type Product, type Promo } from "@/lib/shop";
+import { Price, PromoNote } from "@/components/Price";
 import MarketButtons from "@/components/MarketButtons";
 import { BottleFront } from "@/components/Bottle";
 import { Check } from "lucide-react";
 
-export function ProductCard({ p, acceptingOrders }: { p: Product; acceptingOrders: boolean }) {
+export function ProductCard({ p, acceptingOrders, promo = NO_PROMO }: { p: Product; acceptingOrders: boolean; promo?: Promo }) {
   const { add } = useCart();
   const [added, setAdded] = useState(false);
   const sample = showsSamplePhoto(p); // sample bottle photo until product photos are uploaded
@@ -38,9 +39,10 @@ export function ProductCard({ p, acceptingOrders }: { p: Product; acceptingOrder
         <Link href={productUrl(p)} className="serif text-[28px] font-bold no-underline leading-tight">{p.name}</Link>
         {p.description && <p className="text-[13px] sub line-clamp-2 m-0">{p.description}</p>}
         <div className="flex justify-between items-baseline mt-1.5">
-          <span className="text-lg font-bold">{one ? peso(one.price) : `from ${peso(lowest)}`}</span>
+          {one ? <Price price={one.price} promo={promo} /> : <span className="text-lg font-bold">from {peso(lowest)}</span>}
           <span className="text-[13px] sub">{sizes}</span>
         </div>
+        {!p.is_demo && <PromoNote promo={promo} price={one ? one.price : lowest} />}
         <div className="text-xs" style={{ color: p.is_demo ? "var(--sub)" : available ? "var(--ok)" : pre ? "var(--gold)" : "var(--bad)" }}>
           {p.is_demo ? "Demo product — not for sale" : available ? "In stock" : pre ? "Sold out · pre-order open" : "Sold out"}
         </div>
@@ -59,7 +61,7 @@ export function ProductCard({ p, acceptingOrders }: { p: Product; acceptingOrder
   );
 }
 
-export default function ProductGrid({ products, acceptingOrders }: { products: Product[]; acceptingOrders: boolean }) {
+export default function ProductGrid({ products, acceptingOrders, promo = NO_PROMO }: { products: Product[]; acceptingOrders: boolean; promo?: Promo }) {
   const [f, setF] = useState("All");
   const filters = useMemo(() => {
     const fams = new Set(products.map((p) => p.scent_family).filter(Boolean) as string[]);
@@ -77,7 +79,7 @@ export default function ProductGrid({ products, acceptingOrders }: { products: P
       {shown.length === 0
         ? <div className="box text-center sub">{products.length ? "No fragrances in this category yet." : "Our fragrances are coming soon."}</div>
         : <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))" }}>
-            {shown.map((p) => <ProductCard key={p.id} p={p} acceptingOrders={acceptingOrders} />)}
+            {shown.map((p) => <ProductCard key={p.id} p={p} acceptingOrders={acceptingOrders} promo={promo} />)}
           </div>}
       {products.some((p) => p.is_demo) && <p className="mt-4 text-[13px] sub">Products marked DEMO are proposed fragrances shown for preview only. They cannot be ordered yet.</p>}
     </>

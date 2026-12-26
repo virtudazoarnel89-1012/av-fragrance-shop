@@ -74,3 +74,14 @@ textarea.fld { height: auto; padding: 12px 14px; resize: vertical; }
 .bottle-glass::before { content: ""; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(120deg, rgba(255,255,255,.42), rgba(255,255,255,.06) 38%, rgba(255,255,255,0) 60%, rgba(255,255,255,.14)); }
 @media (prefers-reduced-motion: reduce) { .bottle-inner { transition: none; } }
+
+/* Opening promo bar (components/PromoBar.tsx) */
+.promo-bar { color: #F4E3BC; background: linear-gradient(100deg, #1a1306 0%, #3a2a0e 35%, #6b5220 50%, #3a2a0e 65%, #1a1306 100%); background-size: 250% 100%; animation: promo-shine 6s linear infinite; border-bottom: 1px solid rgba(197,164,109,.45); }
+.promo-bar b { color: #FFE7A8; }
+@keyframes promo-shine { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+@keyframes promo-pop { 0% { transform: scale(.6) rotate(-12deg); opacity: 0; } 60% { transform: scale(1.2) rotate(8deg); opacity: 1; } 100% { transform: none; } }
+@keyframes promo-wiggle { 0%, 90%, 100% { transform: none; } 93% { transform: rotate(-14deg) scale(1.1); } 96% { transform: rotate(12deg) scale(1.1); } }
+@keyframes promo-fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.promo-pop { display: inline-block; animation: promo-pop .5s ease-out both, promo-wiggle 3s ease-in-out .6s infinite; }
+.promo-fade { animation: promo-fade .45s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .promo-bar, .promo-pop, .promo-fade { animation: none; } }

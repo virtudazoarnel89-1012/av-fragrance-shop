@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useCart } from "@/components/Cart";
 import { Moon, Sun, ShoppingBag, Menu, X } from "lucide-react";
+import PromoBar from "@/components/PromoBar";
+import { NO_PROMO, type Promo } from "@/lib/shop";
 
 // The "AV Fragrance by Rolan & Shon" wordmark, as real text so it stays sharp and readable.
 // Colour --goldtx: champagne gold on the dark theme, a deeper gold on the light theme (passes contrast on white).
@@ -37,7 +39,7 @@ export function ThemeToggle() {
   );
 }
 
-export default function Header({ notice }: { notice: string }) {
+export default function Header({ notice, promo = NO_PROMO, regular = null }: { notice: string; promo?: Promo; regular?: number | null }) {
   const { count, ready } = useCart();
   const [open, setOpen] = useState(false);
   const path = usePathname();
@@ -61,6 +63,7 @@ export default function Header({ notice }: { notice: string }) {
   const nav = [{ href: "/#shop", label: "Shop" }, { href: "/about", label: "About" }, { href: "/policies", label: "Shipping & returns" }, { href: "/about#contact", label: "Contact" }];
   return (
     <div ref={bar} className="sticky top-0 z-50" style={{ background: "var(--bg)", boxShadow: scrolled ? "0 6px 18px rgba(0,0,0,.28)" : undefined, transition: "box-shadow .2s" }}>
+      <PromoBar promo={promo} regular={regular} />
       <div style={{ background: "var(--gold)", color: "#101010" }} className="text-center text-[13px] font-semibold px-4 py-2">{notice}</div>
       <header className="wrap flex items-center gap-4 py-3 md:py-4" style={{ borderBottom: path === "/" && !scrolled ? undefined : "1px solid var(--line)" }}>
         <button className="icon-btn md:hidden" onClick={() => setOpen(!open)} aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open}>{open ? <X size={20} /> : <Menu size={20} />}</button>

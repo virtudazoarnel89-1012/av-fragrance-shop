@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCart, MAX_QTY, type CartLine } from "@/components/Cart";
-import { CLAIM_KEY, REGIONS, deliveryFee, peso, photoUrl, regionDays, supabase, type Province, type Settings } from "@/lib/shop";
+import { CLAIM_KEY, NO_PROMO, REGIONS, deliveryFee, peso, photoUrl, priceLines, promoLine, regionDays, supabase, type Promo, type Province, type Settings } from "@/lib/shop";
 import { Upload, X, Loader2, ShieldCheck } from "lucide-react";
 
 type Form = { full_name: string; mobile: string; email: string; address: string; city: string; province: string; postal_code: string; notes: string; reference_no: string };
@@ -31,7 +31,7 @@ function check(f: Form, pay: string, file: File | null, provinces: Province[]) {
   return e;
 }
 
-export default function Checkout({ s, provinces }: { s: Settings; provinces: Province[] }) {
+export default function Checkout({ s, provinces, promo = NO_PROMO }: { s: Settings; provinces: Province[]; promo?: Promo }) {
   const cart = useCart();
   const router = useRouter();
   const [issues, setIssues] = useState<string[]>([]);
@@ -43,6 +43,8 @@ export default function Checkout({ s, provinces }: { s: Settings; provinces: Pro
   const [busy, setBusy] = useState(false);
   const [fail, setFail] = useState<string | null>(null);
   const uploaded = useRef<{ file: File; path: string } | null>(null);
+  // bottles held for this customer from a pre-order, and the opening price they kept (AV-AR stage26)
+  const [kept, setKept] = useState<{ variant_id: string; qty: number; promo_price: number | null } | null>(null);
 
   // remember the customer's details on this device (not the payment proof)
   useEffect(() => { try { const v = JSON.parse(localStorage.getItem(FORM_KEY) ?? "null"); if (v) setF({ ...EMPTY, ...v, reference_no: "", notes: "", province: provinces.some((p) => p.name === v.province) ? v.province : "" }); } catch {} }, [provinces]);
@@ -62,6 +64,7 @@ export default function Checkout({ s, provinces }: { s: Settings; provinces: Pro
       ]);
       const avail = new Map<string, number>(Array.isArray(stock.data) ? stock.data.map((r: any) => [r.variant_id, Number(r.available)]) : []);
       const mine: any = held.data;
+      if (mine && mine.variant_id) setKept({ variant_id: mine.variant_id, qty: Number(mine.qty), promo_price: mine.promo_price === null || mine.promo_price === undefined ? null : Number(mine.promo_price) });
       const byId = new Map((data ?? []).map((v: any) => {
         const a = avail.has(v.id) ? avail.get(v.id)! : v.qty;
         return [v.id, { ...v, qty: a + (mine && mine.variant_id === v.id ? Number(mine.qty) : 0) }];
@@ -80,11 +83,16 @@ export default function Checkout({ s, provinces }: { s: Settings; provinces: Pro
     })();
   }, [cart, checked]);
 
-  const freeShip = s.free_shipping_min !== null && cart.subtotal >= s.free_shipping_min;
+  // what the bottles cost: a kept pre-order price, the opening price while it lasts, then the regular price (the database does the same)
+  const priced = priceLines(cart.lines, promo, kept);
+  const subtotal = priced.subtotal;
+  const regular = cart.lines.reduce((t, l) => t + l.price * l.qty, 0);
+  const saved = regular - subtotal;
+  const freeShip = s.free_shipping_min !== null && subtotal >= s.free_shipping_min;
   // the fee appears as soon as the buyer picks a province
   const region = provinces.find((p) => p.name === f.province)?.region ?? null;
-  const ship = cart.lines.length && region ? deliveryFee(s, region, cart.subtotal) : 0;
-  const total = cart.subtotal + ship;
+  const ship = cart.lines.length && region ? deliveryFee(s, region, subtotal) : 0;
+  const total = subtotal + ship;
   const set = (k: keyof Form, v: string) => setF((x) => ({ ...x, [k]: v }));
 
   function pickFile(x: File | null) {
@@ -96,6 +104,7 @@ export default function Checkout({ s, provinces }: { s: Settings; provinces: Pro
 
   async function placeOrder() {
     setFail(null);
+    if (promo.previewOnly) return setFail("This is a preview of the opening price. Ordering is turned off here.");
     const e = check(f, pay, file, provinces);
     setErrs(e);
     if (Object.keys(e).length) { document.querySelector("[aria-invalid='true']")?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
@@ -113,7 +122,7 @@ export default function Checkout({ s, provinces }: { s: Settings; provinces: Pro
       }
       // 2) place the order (the database checks prices, stock and details)
       const { data, error } = await db.rpc("shop_place_order", { p: {
-        ...f, payment_method: pay, receipt_path: path, fee_mode: "region", expected_shipping: ship, ...(claimToken() ? { claim: claimToken() } : {}), items: cart.lines.map((l) => ({ variant_id: l.variantId, qty: l.qty })),
+        ...f, payment_method: pay, receipt_path: path, fee_mode: "region", expected_shipping: ship, promo_mode: "opening", expected_subtotal: subtotal, ...(claimToken() ? { claim: claimToken() } : {}), items: cart.lines.map((l) => ({ variant_id: l.variantId, qty: l.qty })),
       } });
       if (error) throw new Error(error.message);
       try { localStorage.setItem(FORM_KEY, JSON.stringify({ ...f, reference_no: "", notes: "" })); } catch {}
@@ -148,16 +157,18 @@ export default function Checkout({ s, provinces }: { s: Settings; provinces: Pro
         <div className="flex flex-wrap gap-7 items-start">
           <div className="flex-[999_1_560px] min-w-0 flex flex-col gap-5">
             <section className="box flex flex-col gap-4" aria-label="Cart items">
-              {cart.lines.map((l) => (
+              {priced.lines.map((l) => (
                 <div key={l.variantId} className="flex items-center gap-4 flex-wrap pb-4" style={{ borderBottom: "1px solid var(--line)" }}>
                   <div className="w-[72px] h-[72px] rounded-xl overflow-hidden slot shrink-0">{l.photo && <img src={photoUrl(l.photo)} alt="" className="w-full h-full object-cover" />}</div>
-                  <div className="flex-[1_1_160px]"><Link href={`/p/${l.sku.toLowerCase()}`} className="serif text-2xl font-bold no-underline">{l.name}</Link><div className="text-sm sub">{l.label} · {peso(l.price)} each</div></div>
+                  <div className="flex-[1_1_160px]"><Link href={`/p/${l.sku.toLowerCase()}`} className="serif text-2xl font-bold no-underline">{l.name}</Link><div className="text-sm sub">{l.label} · {l.lockQty + l.promoQty === 0 ? <>{peso(l.price)} each</> : l.regQty === 0 && (l.lockQty === 0 || l.promoQty === 0)
+                    ? <><s>{peso(l.price)}</s> <b className="gold">{peso(l.lockQty ? l.lockPrice : l.promoPrice)}</b> each</>
+                    : <>{[l.lockQty ? `${l.lockQty} at ${peso(l.lockPrice)}` : "", l.promoQty ? `${l.promoQty} at ${peso(l.promoPrice)}` : "", l.regQty ? `${l.regQty} at ${peso(l.price)}` : ""].filter(Boolean).join(", ")}</>}</div></div>
                   <div className="flex items-center rounded-full" style={{ border: "1px solid var(--line)" }}>
                     <button className="w-10 h-10 text-lg" aria-label={`Less ${l.name}`} onClick={() => cart.setQty(l.variantId, l.qty - 1)}>−</button>
                     <span className="min-w-[22px] text-center font-bold">{l.qty}</span>
                     <button className="w-10 h-10 text-lg" aria-label={`More ${l.name}`} onClick={() => cart.setQty(l.variantId, l.qty + 1)}>+</button>
                   </div>
-                  <div className="w-[92px] text-right font-bold">{peso(l.price * l.qty)}</div>
+                  <div className="w-[92px] text-right font-bold">{peso(l.lineTotal)}</div>
                   <button className="icon-btn !w-10 !h-10" aria-label={`Remove ${l.name} ${l.label}`} onClick={() => cart.remove(l.variantId)}><X size={16} /></button>
                 </div>
               ))}
@@ -241,11 +252,14 @@ export default function Checkout({ s, provinces }: { s: Settings; provinces: Pro
 
           <aside className="box flex-[1_1_300px] min-w-0 flex flex-col gap-3.5 md:sticky md:top-[calc(var(--hdr,0px)+16px)]" aria-label="Order summary">
             <h2 className="text-lg font-semibold">Order summary</h2>
-            <div className="flex justify-between sub text-[15px]"><span>Subtotal ({cart.count} item{cart.count === 1 ? "" : "s"})</span><span>{peso(cart.subtotal)}</span></div>
+            <div className="flex justify-between sub text-[15px]"><span>Subtotal ({cart.count} item{cart.count === 1 ? "" : "s"})</span><span>{peso(subtotal)}</span></div>
+            {saved > 0 && <div className="flex justify-between text-[13px] gold font-semibold"><span>{promo.label || "Opening price"} saves you</span><span>{peso(saved)}</span></div>}
             <div className="flex justify-between sub text-[15px]"><span>Delivery{region ? ` (${region})` : ""}</span><span>{!region ? "Pick your province" : ship ? peso(ship) : "Free"}</span></div>
-            {s.free_shipping_min !== null && !freeShip && <div className="text-xs sub">Add {peso(s.free_shipping_min - cart.subtotal)} more for free shipping.</div>}
+            {s.free_shipping_min !== null && !freeShip && <div className="text-xs sub">Add {peso(s.free_shipping_min - subtotal)} more for free shipping.</div>}
             <div className="flex justify-between text-xl font-bold pt-3.5" style={{ borderTop: "1px solid var(--line)" }}><span>Total</span><span>{peso(total)}{!region && <span className="block text-xs font-normal sub text-right">plus delivery</span>}</span></div>
-            {s.accepting_orders && <button onClick={placeOrder} disabled={busy} className="btn !min-h-[56px] text-base">{busy ? <><Loader2 size={18} className="animate-spin" /> Placing order…</> : "Place order"}</button>}
+            {promo.on && promo.left > 0 && <div className="text-xs sub">{promoLine(promo)}. {promo.left} left.</div>}
+            {promo.previewOnly && <div className="text-xs" style={{ color: "var(--warn)" }}>Preview of the opening price. Ordering is turned off on this preview.</div>}
+            {s.accepting_orders && <button onClick={placeOrder} disabled={busy || promo.previewOnly} className="btn !min-h-[56px] text-base">{busy ? <><Loader2 size={18} className="animate-spin" /> Placing order…</> : "Place order"}</button>}
             {fail && <div className="err" role="alert">{fail}</div>}
             <p className="text-[13px] leading-relaxed sub flex gap-2 m-0"><ShieldCheck size={16} className="shrink-0 mt-0.5" /><span>Your order is saved as “Awaiting payment check”. It is confirmed only after we verify your payment. <Link href="/policies" className="gold font-semibold">Shipping, returns and payment</Link></span></p>
           </aside>

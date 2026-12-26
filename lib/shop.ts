@@ -101,6 +101,47 @@ export async function getSettings(): Promise<Settings> {
   };
 }
 
+// ---- Opening price (AV-AR stage26) ----
+// e.g. ₱349 instead of ₱399 for the first 50 bottles until Jan 15, 2027 (Manila). Set in AV-AR › Shop settings.
+// The database decides the real price when the order is placed (shop_place_order with promo_mode "opening").
+export type Promo = { on: boolean; price: number; limit: number; left: number; ends: string; label: string; previewOnly: boolean };
+export const NO_PROMO: Promo = { on: false, price: 0, limit: 0, left: 0, ends: "", label: "", previewOnly: false };
+// Vercel preview builds show the opening price so it can be checked before it goes live (ordering is off there)
+const PREVIEW_PROMO: Promo = { on: true, price: 349, limit: 50, left: 50, ends: "2027-01-15", label: "Opening price", previewOnly: true };
+export async function getPromo(): Promise<Promo> {
+  let p: Promo | null = null;
+  if (SUPABASE_URL) {
+    const { data, error } = await supabase().rpc("shop_promo_public");
+    if (!error && data && typeof data === "object") {
+      const d: any = data;
+      p = { on: !!d.on, price: Number(d.price), limit: Number(d.limit), left: Number(d.left), ends: String(d.ends ?? ""), label: String(d.label || "Opening price"), previewOnly: false };
+    }
+  }
+  if (process.env.VERCEL_ENV === "preview" && !p?.on) return p ? { ...p, on: true, left: p.left || p.limit, previewOnly: true } : PREVIEW_PROMO;
+  return p ?? NO_PROMO;
+}
+/** The opening price for a bottle that normally costs `price`, or null when the offer doesn't apply */
+export const promoFor = (pr: Promo, price: number) => (pr.on && pr.left > 0 && pr.price > 0 && pr.price < price ? pr.price : null);
+/** e.g. "Jan 15, 2027" */
+export const promoEnds = (pr: Promo) => (pr.ends ? new Date(`${pr.ends}T12:00:00+08:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "Asia/Manila" }) : "");
+/** e.g. "Opening price for the first 50 bottles, until Jan 15, 2027" */
+export const promoLine = (pr: Promo) => `${pr.label} for the first ${pr.limit} bottles${pr.ends ? `, until ${promoEnds(pr)}` : ""}`;
+/** Splits cart lines into bottles at a kept pre-order price, at the opening price and at the regular price, in cart order (same order as the database) */
+export type PricedLine<T> = T & { lockQty: number; lockPrice: number; promoQty: number; promoPrice: number; regQty: number; lineTotal: number };
+export function priceLines<T extends { variantId: string; price: number; qty: number }>(lines: T[], pr: Promo, claim: { variant_id: string; qty: number; promo_price: number | null } | null): { lines: PricedLine<T>[]; subtotal: number } {
+  let left = pr.on ? pr.left : 0;
+  const out = lines.map((l) => {
+    const lockPrice = claim && claim.variant_id === l.variantId && claim.promo_price !== null && claim.promo_price < l.price ? claim.promo_price : 0;
+    const lockQty = lockPrice ? Math.min(claim!.qty, l.qty) : 0;
+    const op = promoFor({ ...pr, left: Math.max(left, 0) }, l.price);
+    const promoQty = op !== null ? Math.min(l.qty - lockQty, left) : 0;
+    left -= promoQty;
+    const regQty = l.qty - lockQty - promoQty;
+    return { ...l, lockQty, lockPrice, promoQty, promoPrice: op ?? 0, regQty, lineTotal: lockQty * lockPrice + promoQty * (op ?? 0) + regQty * l.price };
+  });
+  return { lines: out, subtotal: out.reduce((s, l) => s + l.lineTotal, 0) };
+}
+
 // ---- Delivery fee by region (AV-AR stage25) ----
 export const REGIONS = ["Metro Manila", "Luzon", "Visayas", "Mindanao"] as const;
 export type Region = (typeof REGIONS)[number];
@@ -156,7 +197,7 @@ export const preorderFull = (p: Product) => !inStock(p) && !p.is_demo && p.varia
 
 // Pre-order customers who were told it's back get a link with ?claim=…; it lets them buy the bottles held for them
 export const CLAIM_KEY = "avf-claim";
-export type Claim = { token: string; variant_id: string; qty: number; hold_until: string; first_name: string };
+export type Claim = { token: string; variant_id: string; qty: number; hold_until: string; first_name: string; promo_price: number | null };
 export const notesLine = (p: Product) => [p.notes_top, p.notes_middle, p.notes_base].filter(Boolean).join(" · ");
 
 // Shop filters: scent categories, then occasions

@@ -3,10 +3,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useCart, MAX_QTY } from "@/components/Cart";
 import { PreorderForm, holdDate, useClaim } from "@/components/Preorder";
-import { canPreorder, cartPhoto, peso, type Product, type Variant } from "@/lib/shop";
+import { NO_PROMO, canPreorder, cartPhoto, peso, priceLines, type Product, type Promo, type Variant } from "@/lib/shop";
+import { Price, PromoNote } from "@/components/Price";
 import { Check } from "lucide-react";
 
-export default function AddToCart({ p, acceptingOrders }: { p: Product; acceptingOrders: boolean }) {
+export default function AddToCart({ p, acceptingOrders, promo = NO_PROMO }: { p: Product; acceptingOrders: boolean; promo?: Promo }) {
   const { add } = useCart();
   // Bottles held for this visitor (pre-order "it's back" link) count as available to them
   const claim = useClaim();
@@ -24,6 +25,9 @@ export default function AddToCart({ p, acceptingOrders }: { p: Product; acceptin
   const pre = left < 1 && canPreorder(p, v);
   const full = !p.is_demo && left < 1 && v.preorder && v.preorderLeft < 1;
   const held = claim && claim.variant_id === v.id ? claim : null;
+  // what these bottles cost now: a kept pre-order price, the opening price while it lasts, then the regular price
+  const cost = priceLines([{ variantId: v.id, price: v.price, qty }], promo, claim).subtotal;
+  const keptPrice = held && held.promo_price !== null && held.promo_price < v.price ? held.promo_price : null;
 
   function addNow() {
     add({ variantId: v.id, sku: p.sku, name: p.name, label: v.label, price: v.price, photo: cartPhoto(p) }, Math.min(qty, max));
@@ -32,7 +36,10 @@ export default function AddToCart({ p, acceptingOrders }: { p: Product; acceptin
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex items-baseline gap-3"><span className="text-[32px] font-bold">{peso(v.price)}</span><span className="sub">{v.label}</span></div>
+      <div className="flex flex-col gap-1">
+        <div className="flex items-baseline gap-3">{keptPrice !== null ? <span className="inline-flex items-baseline gap-2"><s className="text-xl sub">{peso(v.price)}</s><span className="text-[32px] font-bold gold">{peso(keptPrice)}</span></span> : <Price price={v.price} promo={promo} big />}<span className="sub">{v.label}</span></div>
+        {keptPrice !== null ? <div className="text-xs font-semibold gold">You keep the opening price from your pre-order</div> : !p.is_demo && <PromoNote promo={promo} price={v.price} />}
+      </div>
       {held && (
         <div className="box text-sm" role="status" style={{ borderColor: "var(--gold)", padding: 14 }}>
           <b>{held.first_name ? `Hi ${held.first_name}, w` : "W"}e&apos;re holding {held.qty} {held.qty === 1 ? "bottle" : "bottles"} of {p.name} for you</b> until {holdDate(held.hold_until)}. Add {held.qty === 1 ? "it" : "them"} to your cart and check out with the same mobile number or Gmail.
@@ -48,7 +55,7 @@ export default function AddToCart({ p, acceptingOrders }: { p: Product; acceptin
                 className="min-w-[104px] min-h-[60px] px-4 rounded-2xl flex flex-col items-center justify-center gap-0.5 disabled:cursor-not-allowed"
                 style={{ border: `1.5px solid ${on ? "var(--gold)" : "var(--line)"}`, background: on ? "var(--soft)" : "transparent", color: out && !po && !p.is_demo ? "var(--sub)" : "var(--tx)" }}>
                 <span className="font-bold" style={{ textDecoration: out && !po && !p.is_demo ? "line-through" : undefined }}>{x.label}</span>
-                <span className="text-xs opacity-85">{po ? "Pre-order" : out && !p.is_demo ? "Sold out" : peso(x.price)}</span>
+                <span className="text-xs opacity-85">{po ? "Pre-order" : out && !p.is_demo ? "Sold out" : peso(priceLines([{ variantId: x.id, price: x.price, qty: 1 }], promo, claim).subtotal)}</span>
               </button>
             );
           })}
@@ -71,10 +78,10 @@ export default function AddToCart({ p, acceptingOrders }: { p: Product; acceptin
           </div>
           {added
             ? <Link href="/cart" className="btn flex-[1_1_220px] !min-h-[54px]"><Check size={17} /> Added — view cart</Link>
-            : <button onClick={addNow} className="btn flex-[1_1_220px] !min-h-[54px] text-base">Add to Cart · {peso(v.price * qty)}</button>}
+            : <button onClick={addNow} className="btn flex-[1_1_220px] !min-h-[54px] text-base">Add to Cart · {peso(cost)}</button>}
         </div>
       ) : pre ? (
-        <PreorderForm p={p} v={v} />
+        <PreorderForm p={p} v={v} promo={promo} />
       ) : (
         <div className="box text-sm sub" style={{ padding: 16 }}>
           {p.is_demo ? "This is a proposed fragrance shown for preview. It will be available once it's ready."

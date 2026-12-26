@@ -6,7 +6,7 @@ import Gallery from "@/components/Gallery";
 import { ProductCard } from "@/components/ProductGrid";
 import MarketButtons from "@/components/MarketButtons";
 import FlipBottle from "@/components/Bottle";
-import { CONCENTRATION_NAMES, SITE_URL, fromPrice, getProduct, getProducts, getSettings, inStock, preorderOpen, notesLine, payText, peso, productImages, productMarkets, productUrl, scentStory, feeText, showsSamplePhoto, SAMPLE_PHOTO_NOTE } from "@/lib/shop";
+import { CONCENTRATION_NAMES, SITE_URL, fromPrice, getProduct, getProducts, getSettings, inStock, preorderOpen, notesLine, payText, peso, productImages, productMarkets, productUrl, scentStory, feeText, showsSamplePhoto, SAMPLE_PHOTO_NOTE, getPromo } from "@/lib/shop";
 
 type Props = { params: { sku: string } };
 
@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ProductPage({ params }: Props) {
-  const [p, all, s] = await Promise.all([getProduct(decodeURIComponent(params.sku)), getProducts(), getSettings()]);
+  const [p, all, s, promo] = await Promise.all([getProduct(decodeURIComponent(params.sku)), getProducts(), getSettings(), getPromo()]);
   if (!p) notFound();
   const related = all.filter((x) => x.id !== p.id).sort((a, b) => Number(b.scent_family === p.scent_family) - Number(a.scent_family === p.scent_family)).slice(0, 3);
   const details: [string, string | null][] = [
@@ -60,7 +60,7 @@ export default async function ProductPage({ params }: Props) {
             {(p.audience || p.scent_family) && <div className="eyebrow">{[p.audience, p.scent_family].filter(Boolean).join(" · ")}</div>}
             <h1 className="serif font-bold leading-none mt-1.5" style={{ fontSize: "clamp(44px, 6vw, 64px)" }}>{p.name}</h1>
           </div>
-          <AddToCart p={p} acceptingOrders={s.accepting_orders} />
+          <AddToCart p={p} acceptingOrders={s.accepting_orders} promo={promo} />
           {markets.length > 0 && (
             <div className="flex flex-col gap-2.5">
               <div className="flex items-center gap-3 text-[13px] sub"><span className="flex-1 h-px" style={{ background: "var(--line)" }} />or buy it on<span className="flex-1 h-px" style={{ background: "var(--line)" }} /></div>
@@ -93,7 +93,7 @@ export default async function ProductPage({ params }: Props) {
         <section className="mt-12">
           <h2 className="serif text-[40px] font-semibold mb-4">You may also like</h2>
           <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))" }}>
-            {related.map((r) => <ProductCard key={r.id} p={r} acceptingOrders={s.accepting_orders} />)}
+            {related.map((r) => <ProductCard key={r.id} p={r} acceptingOrders={s.accepting_orders} promo={promo} />)}
           </div>
         </section>
       )}
