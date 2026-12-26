@@ -68,7 +68,7 @@ export default async function OrderPage({ params }: { params: { token: string } 
             {" "}The reference number you gave was <b>{o.reference_no}</b>.
           </p>
           <h3 className="text-base font-semibold mt-5 mb-2">How to fix it</h3>
-          <ol className="sub leading-[1.7] pl-5 m-0">
+          <ol className="sub leading-[1.7] pl-5 m-0 list-decimal">
             <li>Open your {o.payment_method === "GCash" ? "GCash app" : "bank app"} and find the payment for this order.</li>
             <li>Take a clear screenshot that shows the amount, reference number, date and who it was sent to.</li>
             <li>Send it below with the reference number exactly as it shows on the receipt.</li>
