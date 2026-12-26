@@ -55,6 +55,7 @@ export function PreorderForm({ p, v, promo = NO_PROMO }: { p: Product; v: Varian
 
   async function send() {
     setFail(null);
+    if (promo.previewOnly) return setFail("This is a preview of the opening price. Pre-orders are turned off here.");
     const e = check(); setErrs(e);
     if (Object.keys(e).length) return;
     setBusy(true);
