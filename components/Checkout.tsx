@@ -130,7 +130,7 @@ export default function Checkout({ s, provinces, promo = NO_PROMO }: { s: Settin
       try { fetch("/api/notify", { method: "POST", keepalive: true }).catch(() => {}); } catch {}
       cart.clear();
       try { localStorage.removeItem(CLAIM_KEY); } catch {}
-      router.push(`/order-received?no=${data.order_no}&total=${data.total}&pay=${encodeURIComponent(pay)}`);
+      router.push(`/order-received?no=${data.order_no}&total=${data.total}&pay=${encodeURIComponent(pay)}${data.status_token ? `&t=${data.status_token}` : ""}`);
     } catch (err: any) {
       setFail(err?.message ?? "Something went wrong. Please try again.");
       setBusy(false);

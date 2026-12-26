@@ -246,3 +246,31 @@ export const shopMarkets = (s: Settings) => (s.show_marketplace_links === false 
   [["TikTok Shop", s.tiktok_shop_url], ["Shopee", s.shopee_shop_url], ["Lazada", s.lazada_shop_url]].map(([label, u]) => ({ label: label as string, url: safeUrl(u) })).filter((m) => m.url)) as { label: string; url: string }[];
 
 export const CONCENTRATION_NAMES: Record<string, string> = { EDT: "Eau de Toilette", EDP: "Eau de Parfum", Parfum: "Parfum", "Body mist": "Body mist" };
+
+// ---- Customer's order page (AV-AR stage27) ----
+// Opened by the private link in the order's email or text: /order/<token>. Shows only what the customer needs.
+export type OrderInfo = {
+  order_no: number; created_at: string; status: "Awaiting payment check" | "Paid" | "Shipped" | "Completed" | "Cancelled" | "Payment rejected";
+  first_name: string; payment_method: string; reference_no: string; subtotal: number; shipping_fee: number; total: number;
+  reject_reason: string | null; courier: string | null; tracking_no: string | null;
+  paid_at: string | null; shipped_at: string | null; completed_at: string | null; tries_left: number; resubmitted_at: string | null;
+  items: { name: string; label: string; qty: number; price: number; line_total: number }[];
+  demo?: boolean;
+};
+export const isToken = (t: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t);
+// Vercel preview builds show a sample rejected order at /order/demo, so the page can be checked before stage27 is live
+const DEMO_ORDER: OrderInfo = {
+  order_no: 1004, created_at: "2026-12-26T04:07:48Z", status: "Payment rejected", first_name: "Rolan", payment_method: "GCash", reference_no: "61818182",
+  subtotal: 349, shipping_fee: 0, total: 349, reject_reason: "the reference number doesn't match the receipt", courier: null, tracking_no: null,
+  paid_at: null, shipped_at: null, completed_at: null, tries_left: 3, resubmitted_at: null,
+  items: [{ name: "Theos", label: "50 ml", qty: 1, price: 349, line_total: 349 }], demo: true,
+};
+export async function getOrderInfo(token: string): Promise<OrderInfo | null> {
+  if (token === "demo" && process.env.VERCEL_ENV !== "production") return DEMO_ORDER;
+  if (!SUPABASE_URL || !isToken(token)) return null;
+  const { data, error } = await supabase().rpc("shop_order_status", { p_token: token });
+  if (error || !data) return null;
+  const d: any = data;
+  return { ...d, subtotal: Number(d.subtotal), shipping_fee: Number(d.shipping_fee), total: Number(d.total), tries_left: Number(d.tries_left),
+    items: (d.items ?? []).map((i: any) => ({ ...i, qty: Number(i.qty), price: Number(i.price), line_total: Number(i.line_total) })) };
+}
