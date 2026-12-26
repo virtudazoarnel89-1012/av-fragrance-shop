@@ -6,7 +6,7 @@ import Gallery from "@/components/Gallery";
 import { ProductCard } from "@/components/ProductGrid";
 import MarketButtons from "@/components/MarketButtons";
 import FlipBottle from "@/components/Bottle";
-import { CONCENTRATION_NAMES, SITE_URL, fromPrice, getProduct, getProducts, getSettings, inStock, preorderOpen, notesLine, payText, peso, productImages, productMarkets, productUrl, scentStory, feeText } from "@/lib/shop";
+import { CONCENTRATION_NAMES, SITE_URL, fromPrice, getProduct, getProducts, getSettings, inStock, preorderOpen, notesLine, payText, peso, productImages, productMarkets, productUrl, scentStory, feeText, showsSamplePhoto, SAMPLE_PHOTO_NOTE } from "@/lib/shop";
 
 type Props = { params: { sku: string } };
 
@@ -36,7 +36,8 @@ export default async function ProductPage({ params }: Props) {
   const shownDetails = details.filter(([, v]) => v);
   const images = productImages(p).map((u) => (u.startsWith("/") ? `${SITE_URL}${u}` : u));
   const markets = p.is_demo ? [] : productMarkets(p);
-  const story = p.photos.length ? null : scentStory(p); // drawn bottle until real photos are uploaded
+  const sample = showsSamplePhoto(p); // sample bottle photo until product photos are uploaded
+  const story = p.photos.length || sample ? null : scentStory(p); // drawn bottle when there is no photo at all
   // Product schema for Google (real products only; demo products are hidden from search)
   const jsonLd = !p.is_demo && {
     "@context": "https://schema.org", "@type": "Product", name: p.name, sku: p.sku, brand: { "@type": "Brand", name: "AV Fragrance" },
@@ -52,7 +53,8 @@ export default async function ProductPage({ params }: Props) {
       <div className="flex flex-wrap gap-12 items-start">
         <div className="flex-[1_1_460px] min-w-0">{story
           ? <div className="rounded-[20px] slot flex flex-col items-center justify-center gap-3 py-10"><FlipBottle name={p.name} story={story} width={260} /><p className="text-xs sub m-0">Point at the bottle, or tap it, to read the meaning of its name.</p></div>
-          : <Gallery name={p.name} images={productImages(p)} demo={p.is_demo} />}</div>
+          : <><Gallery name={p.name} images={productImages(p)} demo={p.is_demo} />
+            {sample && <p className="text-xs sub mt-2.5 mb-0">{SAMPLE_PHOTO_NOTE}</p>}</>}</div>
         <div className="flex-[1_1_420px] min-w-0 flex flex-col gap-5">
           <div>
             {(p.audience || p.scent_family) && <div className="eyebrow">{[p.audience, p.scent_family].filter(Boolean).join(" · ")}</div>}

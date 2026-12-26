@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useCart, MAX_QTY } from "@/components/Cart";
 import { PreorderForm, holdDate, useClaim } from "@/components/Preorder";
-import { canPreorder, labelImage, peso, type Product, type Variant } from "@/lib/shop";
+import { canPreorder, cartPhoto, peso, type Product, type Variant } from "@/lib/shop";
 import { Check } from "lucide-react";
 
 export default function AddToCart({ p, acceptingOrders }: { p: Product; acceptingOrders: boolean }) {
@@ -26,7 +26,7 @@ export default function AddToCart({ p, acceptingOrders }: { p: Product; acceptin
   const held = claim && claim.variant_id === v.id ? claim : null;
 
   function addNow() {
-    add({ variantId: v.id, sku: p.sku, name: p.name, label: v.label, price: v.price, photo: p.photos[0]?.path ?? labelImage(p) }, Math.min(qty, max));
+    add({ variantId: v.id, sku: p.sku, name: p.name, label: v.label, price: v.price, photo: cartPhoto(p) }, Math.min(qty, max));
     setAdded(true);
   }
 

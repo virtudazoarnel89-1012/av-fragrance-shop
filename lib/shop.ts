@@ -142,7 +142,7 @@ export const payMethods = (s: Settings) => [s.gcash_number ? "GCash" : null, s.b
 export const payText = (s: Settings) => { const m = payMethods(s); return m.length ? m.map((x, i) => (i ? x.toLowerCase() : x)).join(" or ") : "GCash"; };
 
 export function photoUrl(path: string) {
-  if (/^\/labels\/[a-z-]+\.jpg$/.test(path)) return path; // label artwork kept in this site's /public folder
+  if (/^\/(labels|bottles)\/[a-z-]+\.jpg$/.test(path)) return path; // label artwork and sample bottle photos kept in this site's /public folder
   return `${SUPABASE_URL}/storage/v1/object/public/shop-photos/${path.split("/").map(encodeURIComponent).join("/")}`;
 }
 export const peso = (n: number) => "₱" + Number(n).toLocaleString("en-PH", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
@@ -181,8 +181,20 @@ export function scentStory(p: Pick<Product, "name">): ScentStory | null {
   const k = p.name.trim().toLowerCase(), s = STORIES[k], label = LABELS[k];
   return s && label ? { ...s, label } : null;
 }
-/** All pictures of a product (full URLs): its uploaded photos, else its label artwork */
-export const productImages = (p: Product) => (p.photos.length ? p.photos.map((x) => photoUrl(x.path)) : [labelImage(p)].filter(Boolean) as string[]);
+// Sample photos of a real bottle with its sticker, shown until product photos are uploaded in AV-AR (files in /public/bottles).
+// They are reference pictures, so the shop always shows SAMPLE_PHOTO_NOTE with them.
+const BOTTLE_PHOTOS: Record<string, string> = { haribon: "/bottles/haribon.jpg", "velvet paw": "/bottles/velvet-paw.jpg" };
+/** The whole sample picture (bottle, its label and the picture's own disclaimer line), for the product page */
+export const bottlePhoto = (p: Pick<Product, "name">) => BOTTLE_PHOTOS[p.name.trim().toLowerCase()] ?? null;
+/** The bottle alone, cropped from the sample picture, for product cards, the home page and the cart */
+export const bottleOnly = (p: Pick<Product, "name">) => bottlePhoto(p)?.replace(/\.jpg$/, "-bottle.jpg") ?? null;
+/** true when the product shows a sample bottle photo (no uploaded photos yet) */
+export const showsSamplePhoto = (p: Pick<Product, "name" | "photos">) => !p.photos.length && !!bottlePhoto(p);
+export const SAMPLE_PHOTO_NOTE = "Sample photo for reference only. The actual bottle and label may differ.";
+/** The picture saved with a cart line: first uploaded photo, else the sample bottle photo, else the label artwork */
+export const cartPhoto = (p: Pick<Product, "name" | "photos">) => p.photos[0]?.path ?? bottleOnly(p) ?? labelImage(p);
+/** All pictures of a product (full URLs): its uploaded photos, else its sample bottle photo and label artwork */
+export const productImages = (p: Product) => (p.photos.length ? p.photos.map((x) => photoUrl(x.path)) : [bottlePhoto(p), labelImage(p)].filter(Boolean) as string[]);
 
 // "Buy on …" buttons: only marketplaces whose link is filled
 export const MARKETS = [{ key: "tiktok_shop_url", label: "TikTok Shop" }, { key: "shopee_url", label: "Shopee" }, { key: "lazada_url", label: "Lazada" }] as const;
